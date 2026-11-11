@@ -3,6 +3,8 @@ import torch.nn.functional as F
 from sru import SRU
 from torch import nn
 
+from src.model.RTFSNet.modules import TFARBlock, reconstruct_scales
+
 
 class AxisRNN(nn.Module):
     """Process one axis using unfold, bidirectional SRU and reconstruction."""
@@ -128,47 +130,6 @@ class TFSelfAttention(nn.Module):
         return x + x_out
 
 
-class TFARBlock(nn.Module):
-    """Reconstruct local features using a gate and global features."""
-
-    def __init__(self, channels, conv_kernel=4):
-        """Build three independent depthwise convolution and normalization branches."""
-        super().__init__()
-
-        def conv():
-            return nn.Sequential(
-                nn.Conv2d(
-                    channels,
-                    channels,
-                    kernel_size=conv_kernel,
-                    padding="same",
-                    groups=channels,
-                    bias=False,
-                ),
-                nn.GroupNorm(1, channels),
-            )
-
-        self.W1 = conv()
-        self.W2 = conv()
-        self.W3 = conv()
-
-    def forward(self, m, n):
-        """Fuse local m and global n, returning the shape of m: (B, D, T_m, F_m)."""
-        # m: [B, D, T_m, F_m] | n: [B, D, T_n, F_n]
-
-        size = m.shape[-2:]
-
-        attn = torch.sigmoid(self.W1(n))
-        attn = F.interpolate(attn, size=size, mode="nearest")
-
-        feats = self.W2(m)
-
-        residual = self.W3(n)
-        residual = F.interpolate(residual, size=size, mode="nearest")
-
-        return attn * feats + residual
-
-
 class RTFSBlock(nn.Module):
     """Compress, model and reconstruct time-frequency audio features."""
 
@@ -282,14 +243,7 @@ class RTFSBlock(nn.Module):
 
     def reconstruction_phase(self, x, downsampled):
         """Fuse global features with saved scales and restore (B, D, T_a, F)."""
-        # x: [B, D, T, F]
-        fused = [self.inject[i](downsampled[i], x) for i in range(self.q)]
-
-        x = fused[-1]
-        for i in range(self.q - 2, -1, -1):
-            x = self.merge[i](fused[i], x) + downsampled[i]
-
-        return x
+        return reconstruct_scales(x, downsampled, self.inject, self.merge)
 
     def forward(self, a):
         """Map (B, C_a, T_a, F) to features of the same shape, including the residual."""
