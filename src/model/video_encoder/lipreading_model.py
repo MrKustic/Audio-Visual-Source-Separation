@@ -29,6 +29,7 @@ class LipreadingModel(PreTrainedModel):
         super().__init__(config)
 
         self.trunk = ResNet(layers=[2, 2, 2, 2])
+        self.out_channels = self.trunk.inplanes
         self.frontend3D = nn.Sequential(
             nn.Conv3d(
                 1,
