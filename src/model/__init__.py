@@ -1,7 +1,8 @@
 from transformers import AutoConfig, AutoModel
 
 from src.model.baseline_model import BaselineConfig, BaselineModel
-from src.model.RTFSNet.rtfsnet import RTFSNet, RTFSNetConfig
+from src.model.RTFSNet.rtfsnet import RTFSNet as RTFSNetModel
+from src.model.RTFSNet.rtfsnet import RTFSNetConfig
 from src.model.video_encoder.lipreading_model import LipreadingConfig, LipreadingModel
 
 
@@ -14,4 +15,4 @@ def register_models():
     AutoModel.register(LipreadingConfig, LipreadingModel)
 
     AutoConfig.register(RTFSNetConfig.model_type, RTFSNetConfig)
-    AutoModel.register(RTFSNetConfig, RTFSNet)
+    AutoModel.register(RTFSNetConfig, RTFSNetModel)
