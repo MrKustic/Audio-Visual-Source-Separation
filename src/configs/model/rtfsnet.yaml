@@ -1,13 +1,56 @@
 _target_: transformers.AutoConfig.for_model
+_recursive_: false
 _args_:
   - rtfsnet
 
 video_encoder:
+  model:
+    _target_: src.model.video_encoder.lipreading_model.LipreadingModel
+    config:
+      _target_: src.model.video_encoder.lipreading_model.LipreadingConfig
   name_or_path: dla-project/lipreading
   freeze: true
 
 audio_encoder:
+  _target_: src.model.RTFSNet.audio_encoder.AudioEncoder
   n_fft: 256
   hop_length: 128
   win_length: 256
   out_channels: 256
+
+separation_net:
+  _target_: src.model.RTFSNet.separation_net.SeparationNet
+  _recursive_: false
+  num_iterations: 4
+
+  ap: null
+
+  rtfs:
+    _target_: src.model.RTFSNet.rtfs_block.RTFSBlock
+    q: 2
+    hidden_channels: 64
+    conv_kernel_size: 4
+    unfold_kernel: 8
+    rnn_hidden: 32
+    rnn_layers: 4
+    attention_heads: 4
+    attention_qk_channels: 4
+
+  vp:
+    _target_: src.model.RTFSNet.vp_block.VPBlock
+    q: 4
+    hidden_channels: 64
+    conv_kernel_size: 3
+    attention_heads: 8
+    ffn_channels: 128
+    dropout: 0.1
+
+  caf:
+    _target_: src.model.RTFSNet.caf.CrossDimensionalAttentionFusionBlock
+    h: 4
+
+s3:
+  _target_: src.model.RTFSNet.audio_decoder.S3Block
+
+audio_decoder:
+  _target_: src.model.RTFSNet.audio_decoder.AudioDecoder
