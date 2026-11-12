@@ -3,7 +3,7 @@ train:
   split: train
   data_dir: ${hydra:runtime.cwd}/data/dla_dataset
   index_dir: ${hydra:runtime.cwd}/data/indexes/dla_dataset
-  audio_only: true
+  audio_only: false
   required_sources: true
   force_rebuild_index: false
   instance_transforms: ${transforms.instance_transforms.train}
