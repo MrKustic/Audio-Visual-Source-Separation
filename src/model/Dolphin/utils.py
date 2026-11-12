@@ -264,3 +264,130 @@ class TDA(nn.Module):
         output = local_att * sigma + tau
 
         return output
+
+
+class PositionalEncoder(nn.Module):
+    """
+    Implement Positional Encoder for the Muti-Head Self Attention Module.
+    """
+
+    def __init__(self, input_dim, num_heads, max_value=2000):
+        """
+        Args:
+            input_dim (int): number of input channels.
+            num_heads (int): number of the heads.
+            max_value (int): maximum distinguishable difference in indices.
+            The number of distinct embedding vectors is equals to max_value * 2.
+        """
+        super().__init__()
+
+        self.embeddings = nn.Embedding(2 * max_value, input_dim // num_heads)
+        self.max_value = max_value
+
+    def forward(self, length: int, device: str):
+        """
+        Args:
+            length (int): length of the input sequence for which embeddings are generated.
+            device (str): device of the embeddings tensor.
+        Returns:
+            pos_embeds (Tensor): positional embeddings tesnor of shape (length, length, input_dim // num_heads)
+        """
+        ind_diff = torch.arange(length, device=device).unsqueeze(1) - torch.arange(
+            length, device=device
+        )
+        emb_pos = ind_diff.clamp(-self.max_value, self.max_value - 1) + self.max_value
+        pos_embeds = self.embeddings(emb_pos)
+        return pos_embeds
+
+
+class Attention(nn.Module):
+    """
+    Implement Attention Module with the optional positional encoding for the single head.
+    """
+
+    def __init__(self, input_dim, head_dim, dropout=0.05):
+        """
+        Args:
+            input_dim (int): number of input channels.
+            head_dim (int): number of channels for the single head.
+            dropout (float): probability for the dropout layer.
+        """
+        super().__init__()
+
+        self.linear_query = nn.Linear(input_dim, head_dim)
+        self.linear_key = nn.Linear(input_dim, head_dim)
+        self.linear_value = nn.Linear(input_dim, head_dim)
+        self.dropout = nn.Dropout(dropout)
+
+    def forward(self, x: Tensor, pos_embeds: Tensor | None = None):
+        """
+        Args:
+            x (Tensor): input tensor of shape (B, L, head_dim).
+            pos_embeds (Tensor | None): If not equals to None, positional embeddings tesnor of shape (L, L, head_dim).
+            If equals to None, positional encoding is not used.
+        Returns:
+            output (Tensor): output tensor of shape (B, L, head_dim).
+        """
+        query = self.linear_query(x)
+        key = self.linear_key(x)
+        value = self.linear_value(x)
+
+        logits = query @ key.transpose(1, 2)
+        if pos_embeds is not None:
+            logits += torch.einsum("bik,ijk->bij", query, pos_embeds)
+        logits = logits / math.sqrt(query.shape[-1])
+
+        probs = F.softmax(logits, dim=-1)
+        output = self.dropout(probs) @ value
+
+        return output
+
+
+class MHSA(nn.Module):
+    """
+    Implement adopted Multi-Head Self Attention with the optional positional encoding and with the layer scale.
+    """
+
+    def __init__(self, input_dim, num_heads, dropout=0.05):
+        """
+        Args:
+            input_dim (int): number of input channels.
+            num_heads (int): number of heads.
+            dropout (float): probability for the dropout layer.
+        """
+        super().__init__()
+
+        self.head_dim = input_dim // num_heads
+        self.num_heads = num_heads
+
+        self.layer_norm = nn.LayerNorm(input_dim)
+        self.attention_layers = nn.ModuleList(
+            [Attention(input_dim, self.head_dim, dropout) for _ in range(num_heads)]
+        )
+        self.linear_att = nn.Linear(input_dim, input_dim)
+        self.dropout = nn.Dropout(dropout)
+
+        self.layer_scale = nn.Parameter(
+            torch.full((input_dim,), fill_value=1e-5, dtype=torch.float32)
+        )
+
+    def forward(self, input: Tensor, pos_embeds: Tensor | None = None):
+        """
+        Args:
+            input (Tensor): input tensor of shape (B, input_dim, L).
+            pos_embeds (Tensor | None): If not equals to None, positional embeddings tesnor of shape (L, L, input_dim / num_heads).
+            If equals to None, positional encoding is not used.
+        Returns:
+            output (Tensor): output tensor of shape (B, input_dim, L).
+        """
+        input = self.layer_norm(input.transpose(1, 2))
+        attentions = []
+        for layer in self.attention_layers:
+            attentions.append(layer(input, pos_embeds))
+
+        attention = torch.cat(attentions, dim=2)
+        attention = self.dropout(self.linear_att(attention))
+        layer_scale = self.layer_scale.to(attention.dtype)
+        output = layer_scale * attention
+
+        return output.transpose(1, 2)
