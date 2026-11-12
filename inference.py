@@ -4,12 +4,14 @@ from datetime import timedelta
 import hydra
 import torch
 from accelerate import Accelerator, InitProcessGroupKwargs
+from accelerate.utils import broadcast_object_list
 from hydra.utils import instantiate
 from transformers import AutoModel
 
 from src.datasets.data_utils import get_dataloaders
 from src.model import register_models
 from src.trainer import Inferencer
+from src.utils.checkpoint_utils import resolve_checkpoint
 from src.utils.init_utils import set_random_seed
 from src.utils.io_utils import ROOT_PATH
 
@@ -52,7 +54,18 @@ def main(config):
     assert config.inferencer.from_pretrained is not None, "Provide model checkpoint."
     if accelerator.is_main_process:
         print(f"Loading model weights from: {config.inferencer.from_pretrained} ...")
-    model = AutoModel.from_pretrained(config.inferencer.from_pretrained)
+
+    paths = [None]
+    if accelerator.is_main_process:
+        paths[0] = str(
+            resolve_checkpoint(
+                config.inferencer.from_pretrained,
+                revision=config.inferencer.get("hf_revision", "main"),
+            )
+        )
+    model_dir = broadcast_object_list(paths)[0]
+
+    model = AutoModel.from_pretrained(model_dir, local_files_only=True)
     model.to(device)
 
     if accelerator.is_main_process:
