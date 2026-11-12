@@ -8,6 +8,7 @@ from accelerate import (
     DistributedDataParallelKwargs,
     InitProcessGroupKwargs,
 )
+from accelerate.utils import GradScalerKwargs
 from huggingface_hub import create_repo
 from hydra.utils import instantiate
 from omegaconf import OmegaConf
@@ -35,6 +36,9 @@ def main(config):
         device = config.trainer.device
 
     kwargs = [
+        GradScalerKwargs(
+            init_scale=config.trainer.get("grad_scaler_init_scale", 65536.0)
+        ),
         InitProcessGroupKwargs(timeout=timedelta(seconds=3600)),
         DistributedDataParallelKwargs(
             find_unused_parameters=config.trainer.find_unused_parameters
