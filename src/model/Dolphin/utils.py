@@ -156,3 +156,111 @@ class DCT(nn.Module):
         output[:, ::2] = fft_inv[:, : (fft_len + 1) // 2]
         output[:, 1::2] = fft_inv[:, (fft_len + 1) // 2 :: 1].flip(dims=[-1])
         return output.view(x_shape)
+
+
+class Heat1d(nn.Module):
+    """
+    Implement adopted Heat Diffusion Attention Block.
+    """
+
+    def __init__(self, input_dim):
+        """
+        Args:
+            input_dim (int): number of input channels.
+        """
+        super().__init__()
+
+        self.in_dw_conv = nn.Conv1d(
+            input_dim, input_dim, kernel_size=3, padding=1, groups=input_dim
+        )
+        self.expand_conv = nn.Conv1d(
+            input_dim, input_dim * 2, kernel_size=3, padding=1, groups=input_dim
+        )
+
+        self.k = nn.Parameter(torch.ones(input_dim, dtype=torch.float32))
+
+        self.layer_norm = nn.LayerNorm(input_dim)
+        self.out_dw_conv = nn.Conv1d(
+            input_dim, input_dim, kernel_size=3, padding=1, groups=input_dim
+        )
+
+    def forward(self, input: Tensor):
+        """
+        Args:
+            input (Tensor): input tensor of shape (B, input_dim, L).
+        Returns:
+            output (Tensor): output tensor of shape (B, input_dim, L).
+        """
+        x = self.in_dw_conv(input)
+        x = self.expand_conv(x)
+
+        u = x[:, ::2]
+        z = x[:, 1::2]
+
+        L = input.shape[-1]
+
+        with torch.autocast(device_type=u.device.type, enabled=False):
+            dtype = torch.float32
+
+            dct_u = DCT.dct(u.to(dtype=dtype))
+            freq = torch.arange(L, dtype=dtype, device=dct_u.device)
+            k = self.k.to(dtype=dtype).unsqueeze(1)
+            d = torch.exp(-((torch.pi * freq / L) ** 2) * k)
+            f = DCT.idct(dct_u * d)
+
+        f = self.layer_norm(f.transpose(1, 2)).transpose(1, 2)
+
+        f = f * F.silu(z)
+        output = self.out_dw_conv(f)
+
+        return output
+
+
+class TDA(nn.Module):
+    """
+    Implement adopted Top-Down Attention Block.
+    Fuse global and local attention tensors.
+    """
+
+    def __init__(self, input_dim, norm="global_layer_norm"):
+        """
+        Args:
+            input_dim (int): number of input channels.
+            norm (str): name of the normalization layer. Should be 'global_layer_norm' or 'batch_norm'.
+        """
+        super().__init__()
+
+        assert norm in ["global_layer_norm", "batch_norm"]
+
+        norm_layer = (
+            lambda dim: nn.GroupNorm(1, dim)
+            if norm == "global_layer_norm"
+            else nn.BatchNorm1d(dim)
+        )
+
+        self.global_embeds = nn.Sequential(Heat1d(input_dim), norm_layer(input_dim))
+
+        self.local_embeds = nn.Sequential(Heat1d(input_dim), norm_layer(input_dim))
+
+        self.global_gate = nn.Sequential(Heat1d(input_dim), norm_layer(input_dim))
+        self.sigmoid = nn.Sigmoid()
+
+    def forward(self, local_att: Tensor, global_att: Tensor):
+        """
+        Args:
+            local_att (Tensor): local attention tensor of shape (B, input_dim, L_loc)
+            global_att (Tensor): global attention tensor of shape (B, input_dim, L_glob)
+        Returns:
+            output (Tensor): fused attentions tensor of shape (B, input_dim, L_loc)
+        """
+        output_time_dim = local_att.shape[-1]
+
+        sigma = self.sigmoid(self.global_gate(global_att))
+        sigma = F.interpolate(sigma, size=output_time_dim)
+
+        tau = F.interpolate(self.global_embeds(global_att), size=output_time_dim)
+
+        local_att = self.local_embeds(local_att)
+        output = local_att * sigma + tau
+
+        return output
