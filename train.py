@@ -1,5 +1,7 @@
+import json
 import warnings
 from datetime import timedelta
+from pathlib import Path
 
 import hydra
 import torch
@@ -8,7 +10,7 @@ from accelerate import (
     DistributedDataParallelKwargs,
     InitProcessGroupKwargs,
 )
-from accelerate.utils import GradScalerKwargs
+from accelerate.utils import GradScalerKwargs, broadcast_object_list
 from huggingface_hub import create_repo
 from hydra.utils import instantiate
 from omegaconf import OmegaConf
@@ -17,6 +19,7 @@ from transformers import AutoModel
 from src.datasets.data_utils import get_dataloaders
 from src.model import register_models
 from src.trainer import Trainer
+from src.utils.checkpoint_utils import prepare_checkpoint_paths
 from src.utils.init_utils import set_random_seed, setup_saving_and_logging
 
 
@@ -54,9 +57,17 @@ def main(config):
     device = accelerator.device
     set_random_seed(config.trainer.seed)
 
-    project_config = OmegaConf.to_container(config, resolve=True)
+    paths = [None, None]
+    if accelerator.is_main_process:
+        paths = prepare_checkpoint_paths(config)
+
+    resume_dir, model_dir = broadcast_object_list(paths)
+    if resume_dir is not None:
+        config.trainer.resume_from = resume_dir
+
     if accelerator.is_main_process:
         logger = setup_saving_and_logging(config)
+        project_config = OmegaConf.to_container(config, resolve=True)
         writer = instantiate(config.writer, logger, project_config)
         # If the multi-node setup does not share the filesystem,
         # saving must be called from the *local* main process.
@@ -75,17 +86,16 @@ def main(config):
     # enable automodel and autoconfig
     register_models()
     # build model architecture, then print to console
-    if config.trainer.from_pretrained is None:
+    if model_dir is None:
         model_config = instantiate(config.model, _convert_="all")
         if accelerator.is_main_process:
             logger.info(model_config)
         model = AutoModel.from_config(model_config)
     else:
         if accelerator.is_main_process:
-            logger.info(
-                f"Loading model weights from: {config.trainer.from_pretrained} ..."
-            )
-        model = AutoModel.from_pretrained(config.trainer.from_pretrained)
+            logger.info(f"Loading model weights from: {model_dir} ...")
+        model = AutoModel.from_pretrained(model_dir, local_files_only=True)
+
     if accelerator.is_main_process:
         logger.info(model)
         model_arch = type(model).__name__

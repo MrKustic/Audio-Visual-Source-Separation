@@ -1,7 +1,8 @@
 from abc import abstractmethod
+from pathlib import Path
 
 import torch
-from huggingface_hub import snapshot_download, upload_folder
+from huggingface_hub import upload_folder
 from numpy import inf
 from omegaconf import OmegaConf
 from tqdm.auto import tqdm
@@ -150,11 +151,7 @@ class BaseTrainer:
 
         skipped_dataloader = None
         if config.trainer.get("resume_from") is not None:
-            if config.trainer.resume_from == "huggingface":
-                resume_path = "huggingface"
-            else:
-                resume_path = self.checkpoint_dir / config.trainer.resume_from
-            skipped_dataloader = self._resume_checkpoint(resume_path)
+            skipped_dataloader = self._resume_checkpoint(config.trainer.resume_from)
 
         # set after resume to properly restore the train dataloader state
         self.train_dataloader = inf_loop(
@@ -641,7 +638,7 @@ class BaseTrainer:
             dir_name (str): name of the directory inside self.checkpoint_dir
         """
         full_checkpoint_dir = self.checkpoint_dir / dir_name
-        full_checkpoint_dir.mkdir(parents=True)
+        full_checkpoint_dir.mkdir(exists_ok=True, parents=True)
         self.logger.info(f"Saving checkpoint: {full_checkpoint_dir} ...")
 
         arch = type(self.model).__name__
@@ -682,7 +679,7 @@ class BaseTrainer:
                     folder_path=full_checkpoint_dir,
                     path_in_repo="checkpoint-last",  # rename
                     commit_message=f"Update latest checkpoint ({dir_name})",
-                    delete_patterns="checkpoint-last/*",  # remove old data
+                    delete_patterns="*",  # remove old data
                 )
 
     def _checkpoint_name(self):
@@ -733,17 +730,9 @@ class BaseTrainer:
         You can also resume from the remote HuggingFace repo.
 
         Args:
-            resume_path (str): Path to the checkpoint to be resumed.
-                Use 'huggingface' to resume from the last checkpoint saved in
-                'config.trainer.hf_repo_id'.
+            resume_path (str): Local or HF path to the checkpoint to be resumed.
         """
-        if resume_path == "huggingface":
-            if self.accelerator.is_main_process:
-                snapshot_download(
-                    repo_id=self.cfg_trainer.hf_repo_id,
-                    local_dir=self.checkpoint_dir,
-                )
-            resume_path = self.checkpoint_dir / "checkpoint-last"
+        resume_path = Path(resume_path)
         self.accelerator.wait_for_everyone()
 
         if self.accelerator.is_main_process:

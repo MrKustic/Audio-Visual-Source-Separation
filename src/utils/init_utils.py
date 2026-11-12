@@ -5,6 +5,7 @@ import secrets
 import shutil
 import string
 import subprocess
+from pathlib import Path
 
 import numpy as np
 import torch
@@ -128,10 +129,7 @@ def saving_init(save_dir, config):
 
     resume_from = config.trainer.get("resume_from")
     if resume_from is not None:
-        resume_path = (
-            save_dir if resume_from == "huggingface" else save_dir / resume_from
-        )
-        run_id = resume_config(resume_path)
+        run_id = resume_config(Path(resume_from))
     elif save_dir.exists():
         if config.trainer.override:
             print(f"Overriding save directory '{save_dir}'...")
