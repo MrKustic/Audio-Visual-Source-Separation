@@ -38,20 +38,18 @@ class Trainer(BaseTrainer):
 
                 # sum of all losses is always called loss
                 grad_norm = None
+                optimizer_did_step = False
                 self.accelerator.backward(batch["loss"])
                 if self.accelerator.sync_gradients:
-                    grad_norm = self._get_grad_norm()
-                    self._clip_grad_norm()
+                    grad_norm = self._clip_grad_norm()
                     self.optimizer.step()
                     optimizer_step_was_skipped = (
                         self.accelerator.optimizer_step_was_skipped
                     )
-                    if self.lr_scheduler is not None and not optimizer_step_was_skipped:
+                    optimizer_did_step = not optimizer_step_was_skipped
+                    if self.lr_scheduler is not None and optimizer_did_step:
                         self.lr_scheduler.step()
                     self.optimizer.zero_grad()
-
-                # control actual updates
-                optimizer_did_step = self.accelerator.sync_gradients
         else:
             outputs = self.model(**batch)
             batch.update(outputs)

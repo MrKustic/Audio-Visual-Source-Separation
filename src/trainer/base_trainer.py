@@ -550,13 +550,16 @@ class BaseTrainer:
     def _clip_grad_norm(self):
         """
         Clips the gradient norm by the value defined in
-        config.trainer.max_grad_norm
+        config.trainer.max_grad_norm and return the unscaled norm before clipping.
         """
-        if self.config["trainer"].get("max_grad_norm", None) is not None:
-            if self.accelerator.sync_gradients:  # safe in gradient accumulation cases
-                self.accelerator.clip_grad_norm_(
-                    self.model.parameters(), self.config["trainer"]["max_grad_norm"]
-                )
+        max_grad_norm = self.cfg_trainer.get("max_grad_norm", None)
+
+        if max_grad_norm is None:
+            self.accelerator.unscale_gradients(self.optimizer)
+            return self._get_grad_norm()
+
+        norm = self.accelerator.clip_grad_norm_(self.model.parameters(), max_grad_norm)
+        return norm.item()
 
     @torch.no_grad()
     def _get_grad_norm(self, norm_type=2):
