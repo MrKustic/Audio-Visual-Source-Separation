@@ -1,6 +1,6 @@
 import torch
 from huggingface_hub.dataclasses import strict
-from torch import Tensor
+from torch import Tensor, nn
 from transformers import PreTrainedConfig, PreTrainedModel
 
 from src.model.Dolphin.audio_decoder import AudioDecoder
@@ -73,6 +73,32 @@ class Dolphin(PreTrainedModel):
     """
 
     config_class = DolphinConfig
+
+    @torch.no_grad()
+    def _init_weights(self, module):
+        """
+        Initialize parameters weights with default pytorch values.
+        Args:
+            module (nn.Module): module.
+        """
+        if isinstance(
+            module,
+            (
+                nn.Linear,
+                nn.Conv1d,
+                nn.Conv2d,
+                nn.Conv3d,
+                nn.ConvTranspose1d,
+                nn.ConvTranspose2d,
+            ),
+        ):
+            module.reset_parameters()
+            if module.bias is not None:
+                nn.init.zeros_(module.bias)
+        elif isinstance(module, (nn.Embedding, nn.LayerNorm, nn.GroupNorm, nn.PReLU)):
+            module.reset_parameters()
+        elif isinstance(module, (nn.BatchNorm1d, nn.BatchNorm2d, nn.BatchNorm3d)):
+            super()._init_weights(module)
 
     def __init__(self, config, **kwargs):
         """
