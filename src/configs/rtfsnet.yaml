@@ -28,3 +28,5 @@ trainer:
   gradient_accumulation_steps: 4
   log_step: 50
   early_stop: 10
+  hf_repo_id: "dla-project/rtfsnet"
+  hf_revision: main

@@ -26,6 +26,7 @@ trainer:
   device_tensors: ["mix_audios", "source_audios", "mouth_videos"]
   resume_from: null
   from_pretrained: null
+  hf_revision: main
   device: auto
   override: False
   monitor: "max val_SI_SNRi"
@@ -33,7 +34,7 @@ trainer:
   early_stop: ${trainer.n_epochs}
   save_dir: "saved"
   seed: 1
-  hf_push_to_hub: False
-  hf_repo_id: null
+  hf_push_to_hub: True
+  hf_repo_id: "dla-project/dolphin"
   hf_repo_is_private: True
   find_unused_parameters: False

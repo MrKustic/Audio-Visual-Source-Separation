@@ -24,6 +24,7 @@ trainer:
   device_tensors: ["data_object", "labels"] # which tensors should be on device (ex. GPU)
   resume_from: null # null or path to the checkpoint dir in the HF format
   from_pretrained: null # null or path to the checkpoint dir in the HF format
+  hf_revision: main # HF download revision
   device: auto # device name or "auto"
   override: False # if True, will override the previous run with the same name
   monitor: "max val_SI_SNRi" # "off" or "max/min metric_name", i.e. our goal is to maximize/minimize metric
