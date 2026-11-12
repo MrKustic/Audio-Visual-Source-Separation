@@ -166,28 +166,25 @@ class Dolphin(PreTrainedModel):
             mix_audios (Tensor): audio mixtures of shape (B, L).
             mouth_videos (Tensor): grayscale mouth frames of shape (B, S, T, H, W).
         Returns:
-            output (dict): output dict containing predicted audios.
+            output (dict): output dict containing predicted audios of shape (B, S, L).
         """
-        audio_embeddings = self.audio_encoder(mix_audios)
-
-        audio_length = mix_audios.shape[-1]
+        batch_size, audio_length = mix_audios.shape
         num_speakers = mouth_videos.shape[1]
-        target_audios = []
-        for s_idx in range(num_speakers):
-            raw_video_embeddings = self.video_encoder(
-                mouth_videos[:, s_idx : s_idx + 1]
-            ).transpose(1, 2)
-            video_embeddings = self.video_preprocessor(raw_video_embeddings)
 
-            fused_embeddings = self.audio_visual_fusion(
-                audio_embeddings, video_embeddings
-            )
-            encoded_target_audio = self.separator(fused_embeddings)
-            target_audio = self.audio_decoder(encoded_target_audio, audio_length)
+        audio_embeddings = self.audio_encoder(mix_audios).repeat_interleave(
+            num_speakers, dim=0
+        )
 
-            target_audios.append(target_audio)
+        mouth_videos = mouth_videos.flatten(end_dim=1).unsqueeze(1)
+        raw_video_embeddings = self.video_encoder(mouth_videos).transpose(1, 2)
+        video_embeddings = self.video_preprocessor(raw_video_embeddings)
 
-        pred_sources = torch.stack(target_audios, dim=1)
+        fused_embeddings = self.audio_visual_fusion(audio_embeddings, video_embeddings)
+        encoded_target_audio = self.separator(fused_embeddings)
+        pred_sources = self.audio_decoder(encoded_target_audio, audio_length)
+
+        pred_sources = pred_sources.unflatten(dim=0, sizes=(batch_size, num_speakers))
+
         return {"pred_sources": pred_sources}
 
     def train(self, mode: bool = True):
