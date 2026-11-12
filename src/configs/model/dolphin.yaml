@@ -1,0 +1,27 @@
+_target_: transformers.AutoConfig.for_model
+_args_:
+  - dolphin
+
+enc_dec_kernel_size: 16
+enc_dec_stride: 4
+audio_encoder_hidden_dim: 256
+audio_hidden_dim: 128
+
+video_hidden_dim: 64
+video_preproc_ga_hidden_dim: Null
+video_preproc_num_layers: 3
+video_preproc_dropout: 0.1
+
+avf_num_subfeatures: 1
+
+sep_num_heads: 8
+sep_num_layers: 4
+sep_num_enc_gla_layers: 2
+sep_num_dec_gla_layers: 3
+sep_dropout: 0.05
+sep_pos_encoder_max_value: 2000
+
+audio_decoder_hidden_dim: 256
+
+freeze_video_encoder: True
+video_encoder_name_or_path: "dla-project/lipreading"
