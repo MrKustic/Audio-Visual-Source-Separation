@@ -29,7 +29,7 @@ trainer:
   device: auto
   override: False
   monitor: "max val_SI_SNRi"
-  save_period: 3
+  save_period: 1
   early_stop: ${trainer.n_epochs}
   save_dir: "saved"
   seed: 1

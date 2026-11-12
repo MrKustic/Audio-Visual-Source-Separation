@@ -12,7 +12,7 @@ from accelerate.utils import set_seed
 from omegaconf import OmegaConf
 
 from src.logger.logger import setup_logging
-from src.utils.io_utils import ROOT_PATH
+from src.utils.io_utils import ROOT_PATH, read_json
 
 
 def set_worker_seed(worker_id):
@@ -95,18 +95,22 @@ def log_git_commit_and_patch(save_dir):
         subprocess.call(["git", "diff", "HEAD"], stdout=f)
 
 
-def resume_config(save_dir):
+def resume_config(resume_path):
     """
     Get run_id from resume config to continue logging
     to the same experiment.
 
     Args:
-        save_dir (Path): path to the directory with the run config.
+        resume_path (Path): checkpoint directory, or legacy experiment directory.
     Returns:
         run_id (str): base-36 string with experiment id.
     """
-    saved_config = OmegaConf.load(save_dir / "config.yaml")
-    run_id = saved_config.writer.run_id
+    state_path = resume_path / "trainer_state.json"
+    if state_path.is_file():
+        saved_config = read_json(state_path)["config"]
+    else:
+        saved_config = OmegaConf.load(resume_path / "config.yaml")
+    run_id = saved_config["writer"]["run_id"]
     print(f"Resuming training from run {run_id}...")
     return run_id
 
@@ -122,10 +126,14 @@ def saving_init(save_dir, config):
     """
     run_id = None
 
-    if save_dir.exists():
-        if config.trainer.get("resume_from") is not None:
-            run_id = resume_config(save_dir)
-        elif config.trainer.override:
+    resume_from = config.trainer.get("resume_from")
+    if resume_from is not None:
+        resume_path = (
+            save_dir if resume_from == "huggingface" else save_dir / resume_from
+        )
+        run_id = resume_config(resume_path)
+    elif save_dir.exists():
+        if config.trainer.override:
             print(f"Overriding save directory '{save_dir}'...")
             shutil.rmtree(str(save_dir))
         elif not config.trainer.override:

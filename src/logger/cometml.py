@@ -1,7 +1,10 @@
 from datetime import datetime
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+from src.utils.io_utils import read_json
 
 
 class CometMLWriter:
@@ -124,17 +127,23 @@ class CometMLWriter:
         """
         Log checkpoints to the experiment tracker.
 
-        The checkpoints will be available in the Assets & Artifacts section
-        inside the models/checkpoints directory.
+        Each checkpoint is logged as a separate model with its directory structure.
 
         Args:
             checkpoint_path (str): path to the checkpoint file or folder.
             save_dir (str): path to the dir, where checkpoint is saved.
         """
-        # For comet, save dir is not required
-        # It is kept for consistency with WandB
+        checkpoint_path = Path(checkpoint_path)
+        state = read_json(checkpoint_path / "trainer_state.json")
         self.exp.log_model(
-            name="checkpoints", file_or_folder=checkpoint_path, overwrite=True
+            name=checkpoint_path.name,
+            file_or_folder=str(checkpoint_path),
+            prepend_folder_name=False,
+            metadata={
+                "epoch": state["epoch"],
+                "global_step": state["global_step"],
+                "run_id": self.run_id,
+            },
         )
 
     def add_scalar(self, scalar_name, scalar):

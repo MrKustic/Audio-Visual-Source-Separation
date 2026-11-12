@@ -1,5 +1,3 @@
-import os
-import shutil
 from abc import abstractmethod
 
 import torch
@@ -95,6 +93,7 @@ class BaseTrainer:
 
         # define epochs
         self._last_epoch = 0  # required for saving on interruption
+        self.epoch_complete = False
         self.start_epoch = 1
         self.epochs = self.cfg_trainer.n_epochs
         self.global_step = -1  # total number of steps across all epochs
@@ -175,9 +174,10 @@ class BaseTrainer:
             self._train_process()
         except KeyboardInterrupt as e:
             if self.accelerator.is_main_process:
-                self.logger.info("Saving model on keyboard interrupt")
-                # saving is done in the main process
-                self._save_checkpoint(save_best=False)
+                checkpoint = self.checkpoint_dir / self._checkpoint_name()
+                if not checkpoint.exists():
+                    self.logger.info("Saving model on keyboard interrupt")
+                    self._save_checkpoint(save_best=False)
             raise e
 
     def _train_process(self):
@@ -191,8 +191,10 @@ class BaseTrainer:
         not_improved_count = 0
         for epoch in range(self.start_epoch, self.epochs + 1):
             self._last_epoch = epoch
+            self.epoch_complete = False
             result = self._train_epoch(epoch)
             self.epoch_step = -1
+            self.epoch_complete = True
 
             # save logged information into logs dict
             logs = {"epoch": epoch}
@@ -210,7 +212,7 @@ class BaseTrainer:
                 )
 
                 if epoch % self.save_period == 0 or best:
-                    self._save_checkpoint(save_best=best, only_best=True)
+                    self._save_checkpoint(save_best=best)
 
                 if stop_process:  # early_stop
                     self.accelerator.set_trigger()
@@ -246,7 +248,9 @@ class BaseTrainer:
             # progress bar resume
             pbar.update(self.epoch_step)
 
-        for batch in self.train_dataloader:
+        # A resumed epoch may only need validation after its last training update.
+        batches = self.train_dataloader if self.epoch_step + 1 < self.epoch_len else ()
+        for batch in batches:
             try:
                 batch, did_optimizer_step, grad_norm = self.process_batch(
                     batch,
@@ -637,13 +641,14 @@ class BaseTrainer:
             dir_name (str): name of the directory inside self.checkpoint_dir
         """
         full_checkpoint_dir = self.checkpoint_dir / dir_name
-        full_checkpoint_dir.mkdir(exist_ok=True, parents=True)
+        full_checkpoint_dir.mkdir(parents=True)
         self.logger.info(f"Saving checkpoint: {full_checkpoint_dir} ...")
 
         arch = type(self.model).__name__
         trainer_state = {
             "arch": arch,
             "epoch": self._last_epoch,
+            "epoch_complete": self.epoch_complete,
             "global_step": self.global_step,
             "epoch_step": self.epoch_step,
             "seen_dataloader_batches": self.seen_dataloader_batches,
@@ -665,16 +670,6 @@ class BaseTrainer:
             save_function=self.accelerator.save,
         )
 
-        # create symlink to the last checkpoint
-        link_name = self.checkpoint_dir / "checkpoint-last"
-        if link_name.exists() or link_name.is_symlink():
-            if link_name.is_dir() and not link_name.is_symlink():
-                self.logger.info("Deleting non-symlink last checkpoint ...")
-                shutil.rmtree(link_name)
-            else:
-                link_name.unlink()
-        os.symlink(dir_name, str(link_name), target_is_directory=True)
-
         if self.accelerator.is_main_process:
             if self.config.writer.log_checkpoints:
                 self.writer.add_checkpoint(
@@ -690,7 +685,14 @@ class BaseTrainer:
                     delete_patterns="checkpoint-last/*",  # remove old data
                 )
 
-    def _save_checkpoint(self, save_best=False, only_best=False):
+    def _checkpoint_name(self):
+        """Name completed epochs and distinguish interrupted progress within an epoch."""
+        name = f"checkpoint-{self._last_epoch}"
+        if not self.epoch_complete:
+            name += f"-step-{self.global_step + 1}"
+        return name
+
+    def _save_checkpoint(self, save_best=False):
         """
         Save the checkpoints.
 
@@ -699,22 +701,26 @@ class BaseTrainer:
         Therefore, replace is_main_process here with is_local_main_process.
 
         Args:
-            save_best (bool): if True, rename the saved checkpoint to
-                'checkpoint-GlobalStepNumber'.
-            only_best (bool): if True and the checkpoint is the best, save it only as
-                'checkpoint-best'(do not duplicate the checkpoint as
-                checkpoint-GlobalStepNumber)
+            save_best (bool): also point checkpoint-best at this checkpoint.
+
+        Numbered directories are never overwritten. Best and last are symlinks.
         """
         if self.accelerator.is_main_process:
-            dir_name = f"checkpoint-{self.global_step}"
-            if save_best and only_best:
-                dir_name = "checkpoint-best"
-                self._save_checkpoint_in_dir(dir_name)
-                return None
+            dir_name = self._checkpoint_name()
             self._save_checkpoint_in_dir(dir_name)
-            if save_best:
-                dir_name = "checkpoint-best"
-                self._save_checkpoint_in_dir(dir_name)
+            aliases = (
+                ("checkpoint-last", "checkpoint-best")
+                if save_best
+                else ("checkpoint-last",)
+            )
+            for alias in aliases:
+                link = self.checkpoint_dir / alias
+                if link.is_symlink() or link.is_file():
+                    link.unlink()
+                elif link.exists():
+                    # Preserve checkpoints created by the previous saving format.
+                    link.rename(self.checkpoint_dir / f"{alias}-legacy")
+                link.symlink_to(dir_name, target_is_directory=True)
 
     def _resume_checkpoint(self, resume_path):
         """
@@ -748,9 +754,10 @@ class BaseTrainer:
         self._last_epoch = trainer_state["epoch"]
         self.global_step = trainer_state["global_step"]
         self.epoch_step = trainer_state["epoch_step"]
+        self.epoch_complete = trainer_state.get("epoch_complete", self.epoch_step == -1)
         self.seen_dataloader_batches = trainer_state["seen_dataloader_batches"]
 
-        if self.epoch_step == -1:
+        if self.epoch_complete:
             # the saving was done at the end of epoch
             # we will start from the next one
             self.start_epoch += 1
@@ -761,7 +768,9 @@ class BaseTrainer:
         self.mnt_best = trainer_state["monitor_best"]
 
         # load architecture params from checkpoint.
-        if trainer_state["config"]["model"] != self.config["model"]:
+        if trainer_state["config"]["model"] != OmegaConf.to_container(
+            self.config.model, resolve=True
+        ):
             if self.accelerator.is_main_process:
                 self.logger.warning(
                     "Warning: Architecture configuration given in the config file is different from that "

@@ -1,0 +1,30 @@
+defaults:
+  - rtfsnet_small
+  - override datasets: dla
+  - _self_
+
+datasets:
+  val:
+    limit: null
+
+dataloader:
+  train:
+    batch_size: 1
+    num_workers: 4
+  inference:
+    batch_size: 4
+    num_workers: 4
+
+lr_scheduler:
+  step_size: 20000 # optimizer updates
+  gamma: 0.9
+
+writer:
+  run_name: rtfsnet_full_1epoch
+
+trainer:
+  n_epochs: 1
+  epoch_len: null
+  gradient_accumulation_steps: 4
+  log_step: 50
+  early_stop: 10
