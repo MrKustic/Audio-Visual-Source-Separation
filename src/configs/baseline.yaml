@@ -36,3 +36,5 @@ trainer:
   hf_repo_id: null
   hf_repo_is_private: True
   find_unused_parameters: False # DDP configuration
+compilation:
+  disable: true

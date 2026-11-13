@@ -13,3 +13,5 @@ inferencer:
   seed: 1
   from_pretrained: "saved/testing/checkpoint-best/model_weights" # path to the pretrained model
   hf_revision: main # HF download revision
+compilation:
+  disable: true

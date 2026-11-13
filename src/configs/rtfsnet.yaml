@@ -30,3 +30,6 @@ trainer:
   early_stop: 10
   hf_repo_id: "dla-project/rtfsnet"
   hf_revision: main
+
+compilation:
+  disable: true

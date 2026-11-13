@@ -38,3 +38,8 @@ trainer:
   hf_repo_id: "dla-project/dolphin"
   hf_repo_is_private: True
   find_unused_parameters: False
+compilation:
+  mode: 'reduce-overhead'
+  backend: 'inductor'
+  fullgraph: true
+  dynamic: true

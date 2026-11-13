@@ -10,7 +10,7 @@ from accelerate import (
     DistributedDataParallelKwargs,
     InitProcessGroupKwargs,
 )
-from accelerate.utils import GradScalerKwargs, broadcast_object_list
+from accelerate.utils import GradScalerKwargs, TorchDynamoPlugin, broadcast_object_list
 from huggingface_hub import create_repo
 from hydra.utils import instantiate
 from omegaconf import OmegaConf
@@ -47,12 +47,16 @@ def main(config):
             find_unused_parameters=config.trainer.find_unused_parameters
         ),
     ]
+
+    dynamo_plugin = TorchDynamoPlugin(**config.compilation)
+
     accelerator = Accelerator(
         device_placement=False,  # we set to False for precise control of devices in batches
         cpu=device == "cpu",
         kwargs_handlers=kwargs,
         gradient_accumulation_steps=config.trainer.gradient_accumulation_steps,
         step_scheduler_with_optimizer=False,  # we do scheduler.step() ourselves
+        dynamo_plugin=dynamo_plugin,
     )
     device = accelerator.device
     set_random_seed(config.trainer.seed)
@@ -115,9 +119,7 @@ def main(config):
     epoch_len = config.trainer.get("epoch_len")
 
     # Prepare objects. Dataloaders are already prepared
-    model, optimizer, lr_scheduler, loss_function = accelerator.prepare(
-        model, optimizer, lr_scheduler, loss_function
-    )
+    model, optimizer, lr_scheduler = accelerator.prepare(model, optimizer, lr_scheduler)
 
     # register everything except model, optimizer, and scheduler that need to be saved
     # accelerator.register_for_checkpointing(...)
