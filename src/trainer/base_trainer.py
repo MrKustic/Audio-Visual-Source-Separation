@@ -248,6 +248,7 @@ class BaseTrainer:
         # A resumed epoch may only need validation after its last training update.
         batches = self.train_dataloader if self.epoch_step + 1 < self.epoch_len else ()
         for batch in batches:
+            batch.update({"epoch": epoch})
             try:
                 batch, did_optimizer_step, grad_norm = self.process_batch(
                     batch,
@@ -353,6 +354,7 @@ class BaseTrainer:
                     loader_iterator, desc=part, total=len(dataloader)
                 )
             for batch_idx, batch in loader_iterator:
+                batch.update({"epoch": epoch})
                 batch, _, _ = self.process_batch(batch)
                 # gathering must be called on all processes to avoid deadlock
                 gathered_batch = self._gather_batch_for_metrics(batch)
