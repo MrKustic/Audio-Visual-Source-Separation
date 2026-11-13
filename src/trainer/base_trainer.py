@@ -660,7 +660,9 @@ class BaseTrainer:
         self.accelerator.save_state(output_dir=full_checkpoint_dir)
 
         # save model weights
-        unwrapped_model = self.accelerator.unwrap_model(self.model)
+        unwrapped_model = self.accelerator.unwrap_model(
+            self.model, keep_torch_compile=False
+        )
         # separately to avoid overwriting state weights
         model_weights_dir = full_checkpoint_dir / "model_weights"
         unwrapped_model.save_pretrained(
