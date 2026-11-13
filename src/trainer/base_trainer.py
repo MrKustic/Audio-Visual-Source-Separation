@@ -638,7 +638,7 @@ class BaseTrainer:
             dir_name (str): name of the directory inside self.checkpoint_dir
         """
         full_checkpoint_dir = self.checkpoint_dir / dir_name
-        full_checkpoint_dir.mkdir(exists_ok=True, parents=True)
+        full_checkpoint_dir.mkdir(exist_ok=True, parents=True)
         self.logger.info(f"Saving checkpoint: {full_checkpoint_dir} ...")
 
         arch = type(self.model).__name__
