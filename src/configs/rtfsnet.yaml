@@ -1,7 +1,13 @@
 defaults:
-  - rtfsnet_small
-  - override datasets: dla
+  - model: rtfsnet
+  - writer: cometml
+  - metrics: separation
+  - datasets: dla
+  - dataloader: example
+  - transforms: default
   - _self_
+
+pit: ${datasets.train.audio_only}
 
 datasets:
   val:
@@ -15,7 +21,17 @@ dataloader:
     batch_size: 4
     num_workers: 4
 
+loss_function:
+  _target_: src.loss.SISNRLoss
+  pit: ${pit}
+
+optimizer:
+  _target_: torch.optim.AdamW
+  lr: 3e-4
+  weight_decay: 0.1
+
 lr_scheduler:
+  _target_: torch.optim.lr_scheduler.StepLR
   step_size: 20000 # optimizer updates
   gamma: 0.9
 
@@ -23,13 +39,28 @@ writer:
   run_name: rtfsnet_full_1epoch
 
 trainer:
+  grad_scaler_init_scale: 1.0
   n_epochs: 1
   epoch_len: null
   gradient_accumulation_steps: 4
   log_step: 50
+  device_tensors: [mix_audios, mouth_videos, source_audios]
+  max_grad_norm: 5
+  skip_oom: false
+  save_period: 1
   early_stop: 10
+  resume_from: null
+  from_pretrained: null
+  device: auto
+  override: false
+  monitor: "max val_SI_SNRi"
+  save_dir: saved
+  seed: 1
+  hf_push_to_hub: false
   hf_repo_id: "dla-project/rtfsnet"
+  hf_repo_is_private: true
   hf_revision: main
+  find_unused_parameters: false
 
 compilation:
   disable: true
