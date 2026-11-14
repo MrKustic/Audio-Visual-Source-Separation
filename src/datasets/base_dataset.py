@@ -29,6 +29,7 @@ class BaseDataset(Dataset):
         limit=None,
         shuffle_index=False,
         instance_transforms=None,
+        validate_index=True,
     ):
         """
         Args:
@@ -43,12 +44,14 @@ class BaseDataset(Dataset):
             instance_transforms (dict[Callable] | None): transforms that
                 should be applied on the instance. Depend on the
                 tensor name.
+            validate_index (bool): check index fields and file availability.
         """
         self._data_dir = Path(data_dir)
         self._audio_only = audio_only
         self._required_sources = required_sources
 
-        self._assert_index_is_valid(index)
+        if validate_index:
+            self._assert_index_is_valid(index)
 
         index = self._shuffle_and_limit_index(index, limit, shuffle_index)
         self._index: List[dict] = index

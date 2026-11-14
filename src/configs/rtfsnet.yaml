@@ -10,6 +10,8 @@ defaults:
 pit: ${datasets.train.audio_only}
 
 datasets:
+  train:
+    validate_index: true
   val:
     limit: null
 

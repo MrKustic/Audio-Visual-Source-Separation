@@ -7,6 +7,9 @@ defaults:
   - transforms: default
   - _self_
 pit: ${datasets.train.audio_only}
+datasets:
+  train:
+    validate_index: true
 optimizer:
   _target_: torch.optim.AdamW
   weight_decay: 1e-4

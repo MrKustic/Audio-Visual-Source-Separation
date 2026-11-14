@@ -6,6 +6,7 @@ val:
   audio_only: false
   required_sources: true
   force_rebuild_index: false
+  validate_index: true
   instance_transforms: ${transforms.instance_transforms.inference}
 
 test:
@@ -16,4 +17,5 @@ test:
   audio_only: ${datasets.val.audio_only}
   required_sources: false
   force_rebuild_index: ${datasets.val.force_rebuild_index}
+  validate_index: ${datasets.val.validate_index}
   instance_transforms: ${transforms.instance_transforms.inference}

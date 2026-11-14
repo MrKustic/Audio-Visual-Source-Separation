@@ -19,6 +19,7 @@ class DLADataset(BaseDataset):
         audio_only=False,
         force_rebuild_index=False,
         required_sources=None,
+        validate_index=True,
         *args,
         **kwargs,
     ):
@@ -32,6 +33,7 @@ class DLADataset(BaseDataset):
             force_rebuild_index (bool): rebuild even if an index is cached.
             required_sources (bool | None): require both sources; None defaults
                 to True for train/val and False for other splits.
+            validate_index (bool): validate cached and newly built indexes.
             **kwargs: BaseDataset options, including limit and transforms.
         """
 
@@ -46,6 +48,7 @@ class DLADataset(BaseDataset):
         self._index_dir = Path(index_dir)
         self._split = split
         self._audio_only = audio_only
+        self._validate_index = validate_index
         self._required_sources = (
             split in ("train", "val") if required_sources is None else required_sources
         )
@@ -56,12 +59,13 @@ class DLADataset(BaseDataset):
             data_dir=self._data_dir,
             audio_only=self._audio_only,
             required_sources=self._required_sources,
+            validate_index=validate_index,
             *args,
             **kwargs,
         )
 
     def _get_or_prepare_index(self, force_rebuild_index: bool):
-        """Read the cache or build, validate, and save a full split index.
+        """Read or build a split index, validating new indexes when enabled.
 
         Returns:
             list[dict]: metadata before applying shuffle or limit.
@@ -72,7 +76,8 @@ class DLADataset(BaseDataset):
                 index = json.load(f)
         else:
             index = self._create_index()
-            self._assert_index_is_valid(index)
+            if self._validate_index:
+                self._assert_index_is_valid(index)
             self._index_dir.mkdir(parents=True, exist_ok=True)
             with index_path.open("w") as f:
                 json.dump(index, f, indent=2)
