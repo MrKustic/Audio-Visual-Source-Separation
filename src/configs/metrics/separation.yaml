@@ -13,6 +13,12 @@ inference:
   - _target_: src.metrics.SI_SNRi
     name: SI_SNRi
     pit: ${pit}
+  - _target_: src.metrics.SDR
+    name: SDR
+    pit: ${pit}
+  - _target_: src.metrics.SDRi
+    name: SDRi
+    pit: ${pit}
   - _target_: src.metrics.PESQ
     name: PESQ
     pit: ${pit}
