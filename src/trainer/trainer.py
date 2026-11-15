@@ -47,7 +47,11 @@ class Trainer(BaseTrainer):
                         self.accelerator.optimizer_step_was_skipped
                     )
                     optimizer_did_step = not optimizer_step_was_skipped
-                    if self.lr_scheduler is not None and optimizer_did_step:
+                    if (
+                        self.lr_scheduler is not None
+                        and optimizer_did_step
+                        and not self.is_plateau_scheduler
+                    ):
                         self.lr_scheduler.step()
                     self.optimizer.zero_grad()
         else:

@@ -2,6 +2,7 @@ from abc import abstractmethod
 from pathlib import Path
 
 import torch
+from accelerate.utils import broadcast_object_list
 from huggingface_hub import upload_folder
 from numpy import inf
 from omegaconf import OmegaConf
@@ -76,6 +77,10 @@ class BaseTrainer:
         self.criterion = criterion
         self.optimizer = optimizer
         self.lr_scheduler = lr_scheduler
+        scheduler = getattr(lr_scheduler, "scheduler", lr_scheduler)
+        self.is_plateau_scheduler = isinstance(
+            scheduler, torch.optim.lr_scheduler.ReduceLROnPlateau
+        )
         self.batch_transforms = batch_transforms
 
         # define dataloaders
@@ -190,6 +195,12 @@ class BaseTrainer:
             self._last_epoch = epoch
             self.epoch_complete = False
             result = self._train_epoch(epoch)
+            if self.is_plateau_scheduler:
+                val_loss = [
+                    result["val_loss"] if self.accelerator.is_main_process else None
+                ]
+                val_loss = broadcast_object_list(val_loss)[0]
+                self.lr_scheduler.step(val_loss)
             self.epoch_step = -1
             self.epoch_complete = True
 
