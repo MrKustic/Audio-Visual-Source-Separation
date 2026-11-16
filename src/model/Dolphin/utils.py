@@ -344,13 +344,17 @@ class MHSA(nn.Module):
         )
         query, key, value = qkv[:, :, 0], qkv[:, :, 1], qkv[:, :, 2]
 
-        logits = query @ key.transpose(2, 3)
-        if pos_embeds is not None:
-            logits += torch.einsum("bhik,ijk->bhij", query, pos_embeds)
-        logits = logits / math.sqrt(self.head_dim)
+        with torch.autocast(device_type=query.device.type, enabled=False):
+            query, key, value = query.float(), key.float(), value.float()
+            logits = query @ key.transpose(2, 3)
+            if pos_embeds is not None:
+                logits = logits + torch.einsum(
+                    "bhik,ijk->bhij", query, pos_embeds.float()
+                )
+            logits = logits / math.sqrt(self.head_dim)
 
-        probs = F.softmax(logits, dim=-1)
-        attention = self.dropout1(probs) @ value
+            probs = F.softmax(logits, dim=-1)
+            attention = self.dropout1(probs) @ value
         attention = attention.transpose(1, 2).flatten(start_dim=2)
 
         attention = self.dropout2(self.linear_att(attention))
