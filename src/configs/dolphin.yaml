@@ -12,12 +12,15 @@ datasets:
     validate_index: true
 optimizer:
   _target_: torch.optim.AdamW
-  weight_decay: 1e-4
-  lr: 3e-4
+  weight_decay: 0.0
+  lr: 2e-3
 lr_scheduler:
-  _target_: torch.optim.lr_scheduler.StepLR
-  gamma: 0.9
-  step_size: 20000
+  _target_: torch.optim.lr_scheduler.ReduceLROnPlateau
+  mode: max
+  factor: 0.5
+  patience: 4
+  threshold_mode: abs
+  threshold: 0.0
 loss_function:
   _target_: src.loss.DolphinLoss
   n_fft: 512
@@ -36,6 +39,7 @@ trainer:
   device: auto
   override: False
   monitor: "max val_SI_SNRi"
+  lr_scheduler_monitor: "val_SI_SNRi"
   save_period: 1
   early_stop: ${trainer.n_epochs}
   save_dir: "saved"

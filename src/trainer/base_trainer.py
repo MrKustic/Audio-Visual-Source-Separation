@@ -81,6 +81,9 @@ class BaseTrainer:
         self.is_plateau_scheduler = isinstance(
             scheduler, torch.optim.lr_scheduler.ReduceLROnPlateau
         )
+        self.lr_scheduler_monitor = self.cfg_trainer.get(
+            "lr_scheduler_monitor", "val_loss"
+        )
         self.batch_transforms = batch_transforms
 
         # define dataloaders
@@ -196,11 +199,13 @@ class BaseTrainer:
             self.epoch_complete = False
             result = self._train_epoch(epoch)
             if self.is_plateau_scheduler:
-                val_loss = [
-                    result["val_loss"] if self.accelerator.is_main_process else None
+                scheduler_metric = [
+                    result[self.lr_scheduler_monitor]
+                    if self.accelerator.is_main_process
+                    else None
                 ]
-                val_loss = broadcast_object_list(val_loss)[0]
-                self.lr_scheduler.step(val_loss)
+                scheduler_metric = broadcast_object_list(scheduler_metric)[0]
+                self.lr_scheduler.step(scheduler_metric)
             self.epoch_step = -1
             self.epoch_complete = True
 
