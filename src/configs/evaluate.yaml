@@ -1,0 +1,9 @@
+defaults:
+  - metrics: separation_eval
+  - _self_
+
+pit: false
+# References: mix/, s1/, s2/. Predictions: s1/, s2/.
+reference_dir: ???
+prediction_dir: ???
+output: ${prediction_dir}/metrics.json
