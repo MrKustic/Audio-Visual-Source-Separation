@@ -1,0 +1,7 @@
+val:
+  _target_: src.datasets.CustomDirDataset
+  data_dir: ???
+  audio_only: false
+  required_sources: false
+  validate_index: true
+  instance_transforms: ${transforms.instance_transforms.inference}
