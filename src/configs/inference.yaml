@@ -1,17 +1,20 @@
 defaults:
-  - model: baseline
-  - metrics: separation
-  - datasets: dla_small_eval
+  - model: dolphin
+  - metrics: separation_eval
+  - datasets: custom_dir
   - dataloader: example
-  - transforms: none
+  - transforms: default
   - _self_
 pit: ${datasets.val.audio_only}
+dataloader:
+  inference:
+    batch_size: 1
 inferencer:
-  device_tensors: ["data_object", "labels"] # which tensors should be on device (ex. GPU)
+  device_tensors: ["mix_audios", "mouth_videos"]
   device: auto # device name or "auto"
-  save_path: "example" # any name here, can be a dataset name
+  save_path: "inference"
   seed: 1
-  from_pretrained: "saved/testing/checkpoint-best/model_weights" # path to the pretrained model
+  from_pretrained: ??? # local checkpoint or Hugging Face repo ID
   hf_revision: main # HF download revision
 compilation:
   disable: true

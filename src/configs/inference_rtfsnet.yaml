@@ -1,0 +1,8 @@
+defaults:
+  - inference
+  - override /model: rtfsnet
+  - _self_
+
+inferencer:
+  from_pretrained: ??? # Hugging Face repo ID
+  save_path: rtfsnet

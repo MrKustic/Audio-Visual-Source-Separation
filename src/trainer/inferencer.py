@@ -1,3 +1,4 @@
+import soundfile as sf
 import torch
 from tqdm.auto import tqdm
 
@@ -61,7 +62,7 @@ class Inferencer(BaseTrainer):
         self.save_path = save_path
 
         # define metrics
-        self.metrics = metrics
+        self.metrics = metrics if metrics is not None else {"inference": None}
         if self.accelerator.is_main_process:
             if self.metrics["inference"] is not None:
                 self.evaluation_metrics = MetricTracker(
@@ -92,8 +93,8 @@ class Inferencer(BaseTrainer):
         Run batch through the model and
         save predictions to disk.
 
-        Save directory is defined by save_path in the inference
-        config and current partition.
+        Save WAV files to save_path/part/sN/<sample_id>.wav, cropped to
+        audio_lengths. Gather outputs across processes before saving.
 
         Args:
             batch_idx (int): the index of the current batch.
@@ -102,9 +103,8 @@ class Inferencer(BaseTrainer):
             part (str): name of the partition. Used to define proper saving
                 directory.
         Returns:
-            batch (dict): dict-based batch containing the data from
-                the dataloader (possibly transformed via batch transform)
-                and model outputs.
+            batch (dict): gathered CPU audio tensors, lengths, rates, and IDs.
+                Tensor fields are lists of samples; absent sources remain None.
         """
         batch = self.move_batch_to_device(batch)
         batch = self.transform_batch(batch)  # transform batch on device -- faster
@@ -112,34 +112,36 @@ class Inferencer(BaseTrainer):
         outputs = self.model(**batch)
         batch.update(outputs)
 
-        # Some saving logic. This is an example
-        # Use if you need to save predictions on disk
-
-        batch_size = batch["logits"].shape[0]
-        current_id = batch_idx * batch_size
-
-        rank = self.accelerator.process_index
-        full_save_dir = self.save_path / part / f"rank_{rank}"
-        for i in range(batch_size):
-            # clone because of
-            # https://github.com/pytorch/pytorch/issues/1995
-            logits = batch["logits"][i].detach().cpu().clone()
-            label = batch["labels"][i].detach().cpu().clone()
-            pred_label = logits.argmax(dim=-1)
-
-            output_id = current_id + i
-
-            output = {
-                "pred_label": pred_label,
-                "label": label,
+        ids = self.accelerator.gather_for_metrics(batch["ids"], use_gather_object=True)
+        batch = self._gather_batch_for_metrics(
+            {
+                key: batch[key]
+                for key in (
+                    "pred_sources",
+                    "source_audios",
+                    "mix_audios",
+                    "audio_lengths",
+                    "sample_rates",
+                )
             }
+        )
+        batch["ids"] = ids
 
-            if self.save_path is not None:
-                # you can use safetensors or other lib here
-                output_save_path = full_save_dir / f"output_{output_id}.pth"
-                # prevent overwriting
-                if not output_save_path.exists():
-                    torch.save(output, output_save_path)
+        if self.accelerator.is_main_process and self.save_path is not None:
+            for sample_id, sources, length, sample_rate in zip(
+                ids,
+                batch["pred_sources"],
+                batch["audio_lengths"],
+                batch["sample_rates"],
+            ):
+                for source_idx, source in enumerate(sources, start=1):
+                    source_dir = self.save_path / part / f"s{source_idx}"
+                    source_dir.mkdir(exist_ok=True, parents=True)
+                    sf.write(
+                        source_dir / f"{sample_id}.wav",
+                        source[: int(length)].float().numpy(),
+                        int(sample_rate),
+                    )
 
         return batch
 
@@ -161,12 +163,7 @@ class Inferencer(BaseTrainer):
             if self.evaluation_metrics is not None:
                 self.evaluation_metrics.reset()
 
-        # create save dir for each rank to avoid overwrite
-        rank = self.accelerator.process_index
-        if self.save_path is not None:
-            (self.save_path / part / f"rank_{rank}").mkdir(exist_ok=True, parents=True)
-
-        self.accelerator.wait_for_everyone()
+        num_scored = 0
 
         with torch.no_grad():
             loader_iterator = enumerate(dataloader)
@@ -181,20 +178,20 @@ class Inferencer(BaseTrainer):
                     batch=batch,
                     part=part,
                 )
-                # gathering must be called on all processes to avoid deadlock
-                # self.evaluation_metrics is none for other processes
-                if self.metrics["inference"] is not None:
-                    gathered_batch = self._gather_batch_for_metrics(batch)
-                    if self.accelerator.is_main_process:
-                        self._update_metrics(
-                            gathered_batch,
-                            self.evaluation_metrics,
-                            gather_loss=False,
+                if (
+                    self.evaluation_metrics is not None
+                    and batch["source_audios"] is not None
+                ):
+                    batch_size = len(batch["pred_sources"])
+                    for metric in self.metrics["inference"]:
+                        self.evaluation_metrics.update(
+                            metric.name, metric(**batch), n=batch_size
                         )
+                    num_scored += batch_size
 
         logs = {}
         if self.accelerator.is_main_process:
-            if self.evaluation_metrics is not None:
+            if self.evaluation_metrics is not None and num_scored:
                 logs = self.evaluation_metrics.result()
 
         return logs
