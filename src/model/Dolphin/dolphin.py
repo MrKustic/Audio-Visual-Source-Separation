@@ -30,10 +30,11 @@ class DolphinConfig(PreTrainedConfig):
         avf_num_subfeatures (int): number of subfeatures to split video_embeddings in the Audio Visual Fusion Module into.
         sep_num_heads (int): number of heads in the Separator Multi-Head Self Attention Module.
         sep_num_layers (int): number of layers in The Separator Module.
-        sep_num_enc_gla_layers (int): number of Global-Local Attention layers in each Encoder Block in The Separator Module.
-        sep_num_dec_gla_layers (int): number of Global-Local Attention layers in each Decoder Block in The Separator Module.
+        sep_num_enc_gla_layers (int): number of Global-Local Attention layers in each Encoder Block in the Separator Module.
+        sep_num_dec_gla_layers (int): number of Global-Local Attention layers in each Decoder Block in the Separator Module.
         sep_dropout (float): probability for the dropout layers in the Separator Module.
         sep_pos_encoder_max_value (int): maximum distinguishable difference in indices for the Positional Encoder Module in the Separator Module.
+        sep_use_diffusion (bool): if True, use diffusion in HDA layers in true Separator Module.
         audio_decoder_hidden_dim (int): number of hidden channels in the Audio Decoder Module.
         freeze_video_encoder (bool): if True, freeze Video Encoder Module weights.
         video_encoder_name_or_path: name of Hugging Face repo or local path to load Video Encoder Module weights from.
@@ -59,6 +60,7 @@ class DolphinConfig(PreTrainedConfig):
     sep_num_dec_gla_layers: int = 3
     sep_dropout: float = 0.05
     sep_pos_encoder_max_value: int = 2000
+    sep_use_diffusion: bool = True
 
     audio_decoder_hidden_dim: int = 256
 
@@ -139,6 +141,7 @@ class Dolphin(PreTrainedModel):
             num_decoder_gla_layers=self.config.sep_num_dec_gla_layers,
             dropout=self.config.sep_dropout,
             pos_encoder_max_value=self.config.sep_pos_encoder_max_value,
+            use_diffusion=self.config.sep_use_diffusion,
         )
 
         self.audio_decoder = AudioDecoder(

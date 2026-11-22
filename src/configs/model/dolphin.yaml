@@ -20,6 +20,7 @@ sep_num_enc_gla_layers: 2
 sep_num_dec_gla_layers: 3
 sep_dropout: 0.05
 sep_pos_encoder_max_value: 2000
+sep_use_diffusion: True
 
 audio_decoder_hidden_dim: 256
 

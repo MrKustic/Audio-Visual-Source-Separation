@@ -106,16 +106,17 @@ class HDA(nn.Module):
     Implement Heat Diffusion Attention Module for the GLA block.
     """
 
-    def __init__(self, input_dim, dropout=0.05):
+    def __init__(self, input_dim, dropout=0.05, use_diffusion=True):
         """
         Args:
             input_dim (int): number of input channels.
             dropout (float): probability for the dropout layer.
+            use_diffusion (bool): if True, use diffusion.
         """
         super().__init__()
 
         self.layers = nn.Sequential(
-            Heat1d(input_dim),
+            Heat1d(input_dim, use_diffusion),
             nn.GroupNorm(1, input_dim),
             nn.Conv1d(
                 input_dim, input_dim, kernel_size=65, padding=32, groups=input_dim
@@ -147,19 +148,20 @@ class GLA(nn.Module):
     Implement Global-Local Attention Module.
     """
 
-    def __init__(self, input_dim, num_heads, dropout=0.05):
+    def __init__(self, input_dim, num_heads, dropout=0.05, use_diffusion=True):
         """
         Args:
             input_dim (int): number of input channels.
             num_heads (int): number of heads.
             dropout (float): probability for the dropout layer.
+            use_diffusion (bool): if True, use diffusion in HDA block.
         """
         super().__init__()
 
         self.csa = CSA(input_dim, num_heads, dropout)
         self.ffn_ga = FFN(input_dim, dropout)
 
-        self.hda = HDA(input_dim, dropout)
+        self.hda = HDA(input_dim, dropout, use_diffusion)
         self.ffn_la = FFN(input_dim, dropout)
 
     def forward(self, input: Tensor, pos_embeds: Tensor):
