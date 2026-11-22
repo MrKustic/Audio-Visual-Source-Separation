@@ -163,12 +163,14 @@ class Heat1d(nn.Module):
     Implement adopted Heat Diffusion Attention Block.
     """
 
-    def __init__(self, input_dim):
+    def __init__(self, input_dim, use_diffusion=True):
         """
         Args:
             input_dim (int): number of input channels.
+            use_diffusion (bool): if True, use diffusion.
         """
         super().__init__()
+        self.use_diffusion = use_diffusion
 
         self.in_dw_conv = nn.Conv1d(
             input_dim, input_dim, kernel_size=3, padding=1, groups=input_dim
@@ -177,7 +179,9 @@ class Heat1d(nn.Module):
             input_dim, input_dim * 2, kernel_size=3, padding=1, groups=input_dim
         )
 
-        self.k = nn.Parameter(torch.ones(input_dim, dtype=torch.float32))
+        self.k = nn.Parameter(
+            torch.ones(input_dim, dtype=torch.float32), requires_grad=use_diffusion
+        )
 
         self.layer_norm = nn.LayerNorm(input_dim)
         self.out_dw_conv = nn.Conv1d(
@@ -197,16 +201,18 @@ class Heat1d(nn.Module):
         u = x[:, ::2]
         z = x[:, 1::2]
 
-        L = input.shape[-1]
+        if self.use_diffusion:
+            L = input.shape[-1]
 
-        with torch.autocast(device_type=u.device.type, enabled=False):
-            dtype = torch.float32
-
-            dct_u = DCT.dct(u.to(dtype=dtype))
-            freq = torch.arange(L, dtype=dtype, device=dct_u.device)
-            k = self.k.to(dtype=dtype).unsqueeze(1)
-            d = torch.exp(-((torch.pi * freq / L) ** 2) * k)
-            f = DCT.idct(dct_u * d)
+            with torch.autocast(device_type=u.device.type, enabled=False):
+                dtype = torch.float32
+                dct_u = DCT.dct(u.to(dtype=dtype))
+                freq = torch.arange(L, dtype=dtype, device=dct_u.device)
+                k = self.k.to(dtype=dtype).unsqueeze(1)
+                d = torch.exp(-((torch.pi * freq / L) ** 2) * k)
+                f = DCT.idct(dct_u * d)
+        else:
+            f = u.float()
 
         f = self.layer_norm(f.transpose(1, 2)).transpose(1, 2)
 

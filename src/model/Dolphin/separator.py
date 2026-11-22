@@ -11,18 +11,24 @@ class SeparatorEncoder(nn.Module):
     Implement Encoder Layer for the Separator Module.
     """
 
-    def __init__(self, input_dim, num_gla_layers, num_heads, dropout):
+    def __init__(
+        self, input_dim, num_gla_layers, num_heads, dropout, use_diffusion=True
+    ):
         """
         Args:
             input_dim (int): number of input channels.
             num_gla_layers (int): number of the GLA layers.
             num_heads (int): number of heads.
             dropout (float): probability for the dropout layer.
+            use_diffusion (bool): if True, use diffusion in HDA block.
         """
         super().__init__()
 
         self.gla_layers = nn.ModuleList(
-            [GLA(input_dim, num_heads, dropout) for _ in range(num_gla_layers)]
+            [
+                GLA(input_dim, num_heads, dropout, use_diffusion)
+                for _ in range(num_gla_layers)
+            ]
         )
 
         self.downsample = Conv1dBlock(
@@ -57,19 +63,25 @@ class SeparatorDecoder(nn.Module):
     Implement Decoder Layer for the Separator Module.
     """
 
-    def __init__(self, input_dim, num_gla_layers, num_heads, dropout):
+    def __init__(
+        self, input_dim, num_gla_layers, num_heads, dropout, use_diffusion=True
+    ):
         """
         Args:
             input_dim (int): number of input channels.
             num_gla_layers (int): number of the GLA layers.
             num_heads (int): number of heads.
             dropout (float): probability for the dropout layer.
+            use_diffusion (bool): if True, use diffusion in HDA block.
         """
         super().__init__()
 
         self.fusing_layer = TDA(input_dim)
         self.gla_layers = nn.ModuleList(
-            [GLA(input_dim, num_heads, dropout) for _ in range(num_gla_layers)]
+            [
+                GLA(input_dim, num_heads, dropout, use_diffusion)
+                for _ in range(num_gla_layers)
+            ]
         )
 
     def forward(self, local_att: Tensor, global_att: Tensor, pos_embeds: Tensor):
@@ -103,6 +115,7 @@ class Separator(nn.Module):
         num_decoder_gla_layers=3,
         dropout=0.05,
         pos_encoder_max_value=2000,
+        use_diffusion=True,
     ):
         """
         Args:
@@ -113,6 +126,7 @@ class Separator(nn.Module):
             num_decoder_gla_layers (int): number of the GLA layers in each decoder block.
             dropout (float): probability for the dropout layer.
             pos_encoder_max_value (int): maximum distinguishable difference in indices for the Positional Encoder Module.
+            use_diffusion (bool): if True, use diffusion in HDA block.
         """
         super().__init__()
 
@@ -124,7 +138,9 @@ class Separator(nn.Module):
         )
         self.encoder_layers = nn.ModuleList(
             [
-                SeparatorEncoder(input_dim, num_encoder_gla_layers, num_heads, dropout)
+                SeparatorEncoder(
+                    input_dim, num_encoder_gla_layers, num_heads, dropout, use_diffusion
+                )
                 for _ in range(num_layers)
             ]
         )
@@ -138,7 +154,9 @@ class Separator(nn.Module):
 
         self.decoder_layers = nn.ModuleList(
             [
-                SeparatorDecoder(input_dim, num_decoder_gla_layers, num_heads, dropout)
+                SeparatorDecoder(
+                    input_dim, num_decoder_gla_layers, num_heads, dropout, use_diffusion
+                )
                 for _ in range(self.num_layers)
             ]
         )
