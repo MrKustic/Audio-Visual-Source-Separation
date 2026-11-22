@@ -1,0 +1,15 @@
+defaults:
+  - rtfsnet
+  - override model: rtfsnet_audioonly
+  - override transforms: none
+  - _self_
+
+datasets:
+  train:
+    audio_only: true
+
+writer:
+  run_name: rtfsnet_audioonly_q2_lr3e4_plateau
+
+trainer:
+  device_tensors: [mix_audios, source_audios]

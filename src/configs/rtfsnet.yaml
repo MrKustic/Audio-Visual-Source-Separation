@@ -33,16 +33,19 @@ optimizer:
   weight_decay: 0.1
 
 lr_scheduler:
-  _target_: torch.optim.lr_scheduler.StepLR
-  step_size: 20000 # optimizer updates
-  gamma: 0.9
+  _target_: torch.optim.lr_scheduler.ReduceLROnPlateau
+  mode: min
+  factor: 0.5
+  patience: 4
+  threshold_mode: abs
+  threshold: 0.0
 
 writer:
-  run_name: rtfsnet_full_1epoch
+  run_name: rtfsnet_q2_lr3e4_plateau
 
 trainer:
   grad_scaler_init_scale: 1.0
-  n_epochs: 1
+  n_epochs: 20
   epoch_len: null
   gradient_accumulation_steps: 4
   log_step: 50
@@ -56,10 +59,11 @@ trainer:
   device: auto
   override: false
   monitor: "max val_SI_SNRi"
+  lr_scheduler_monitor: val_loss
   save_dir: saved
   seed: 1
-  hf_push_to_hub: false
-  hf_repo_id: "dla-project/rtfsnet"
+  hf_push_to_hub: true
+  hf_repo_id: "dla-project/${writer.run_name}"
   hf_repo_is_private: true
   hf_revision: main
   find_unused_parameters: false
