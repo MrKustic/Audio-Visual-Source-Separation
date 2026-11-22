@@ -1,0 +1,6 @@
+defaults:
+  - dla
+  - _self_
+
+train:
+  _target_: src.datasets.DynamicMixDataset
