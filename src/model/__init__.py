@@ -5,6 +5,10 @@ from src.model.Dolphin.dolphin import Dolphin as DolphinModel
 from src.model.Dolphin.dolphin import DolphinConfig
 from src.model.RTFSNet.rtfsnet import RTFSNet as RTFSNetModel
 from src.model.RTFSNet.rtfsnet import RTFSNetConfig
+from src.model.RTFSNet.rtfsnet_audioonly import (
+    RTFSNetAudioOnly as RTFSNetAudioOnlyModel,
+)
+from src.model.RTFSNet.rtfsnet_audioonly import RTFSNetAudioOnlyConfig
 from src.model.video_encoder.lipreading_model import LipreadingConfig, LipreadingModel
 
 
@@ -18,6 +22,9 @@ def register_models():
 
     AutoConfig.register(RTFSNetConfig.model_type, RTFSNetConfig)
     AutoModel.register(RTFSNetConfig, RTFSNetModel)
+
+    AutoConfig.register(RTFSNetAudioOnlyConfig.model_type, RTFSNetAudioOnlyConfig)
+    AutoModel.register(RTFSNetAudioOnlyConfig, RTFSNetAudioOnlyModel)
 
     AutoConfig.register(DolphinConfig.model_type, DolphinConfig)
     AutoModel.register(DolphinConfig, DolphinModel)

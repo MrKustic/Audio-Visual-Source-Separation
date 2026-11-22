@@ -48,3 +48,43 @@ class SeparationNet(nn.Module):
             mix = self.rtfs(mix + residual)
 
         return mix
+
+
+class AudioOnlySeparationNet(nn.Module):
+    """Refine audio recurrently without video processing or fusion."""
+
+    def __init__(
+        self,
+        rtfs,
+        audio_channels,
+        n_freqs,
+        ap=None,
+        num_iterations=4,
+    ):
+        """Build configured blocks; ap=None reuses RTFS for the first iteration."""
+        super().__init__()
+        self.num_iterations = num_iterations
+        self.rtfs = instantiate(
+            rtfs,
+            audio_channels=audio_channels,
+            n_freqs=n_freqs,
+            _convert_="all",
+        )
+        self.ap = instantiate(
+            ap,
+            audio_channels=audio_channels,
+            n_freqs=n_freqs,
+            _convert_="all",
+        )
+
+    def forward(self, audio):
+        """Map audio (B, Ca, Ta, F) to refined features of the same shape."""
+        residual = audio
+        ap = self.rtfs if self.ap is None else self.ap
+        audio = ap(audio)
+        mix = audio
+
+        for _ in range(self.num_iterations - 1):
+            mix = self.rtfs(mix + residual)
+
+        return mix
