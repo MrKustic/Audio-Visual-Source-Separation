@@ -1,0 +1,20 @@
+defaults:
+  - transforms: default
+  - _self_
+
+from_pretrained: ???
+precision: fp32
+compile: false
+warmup: 10
+repeats: 50
+output: ${hydra:runtime.cwd}/benchmark.json
+
+dataset:
+  _target_: src.datasets.DLADataset
+  split: val
+  data_dir: ${hydra:runtime.cwd}/data/dla_dataset
+  index_dir: ${hydra:runtime.cwd}/data/indexes/dla_dataset
+  audio_only: false
+  required_sources: false
+  validate_index: false
+  instance_transforms: ${transforms.instance_transforms.inference}
