@@ -1,0 +1,19 @@
+val:
+  _target_: src.datasets.LRS2MixDataset
+  split: val
+  data_dir: ${hydra:runtime.cwd}/data/LRS2-2Mix/lrs2_rebuild
+  index_dir: ${hydra:runtime.cwd}/data/indexes/lrs2_2mix
+  audio_only: false
+  force_rebuild_index: false
+  validate_index: true
+  instance_transforms: ${transforms.instance_transforms.inference}
+
+test:
+  _target_: src.datasets.LRS2MixDataset
+  split: test
+  data_dir: ${hydra:runtime.cwd}/data/LRS2-2Mix/lrs2_rebuild
+  index_dir: ${hydra:runtime.cwd}/data/indexes/lrs2_2mix
+  audio_only: false
+  force_rebuild_index: false
+  validate_index: true
+  instance_transforms: ${transforms.instance_transforms.inference}
