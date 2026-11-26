@@ -9,7 +9,7 @@ Our best results come from Dolphin fine-tuned with dynamic mixing.
 [Inference](#inference) · [Metrics](#standalone-metric-calculation) ·
 [Training](#training) · [Benchmark](#benchmark) · [Results](#results)
 
-[Kaggle benchmark notebook](notebooks/avss-kaggle-benchmark.ipynb)
+[Demo notebook](notebooks/demo.ipynb) · [Kaggle benchmark notebook](notebooks/avss-kaggle-benchmark.ipynb)
 
 ## Installation
 
