@@ -1,234 +1,208 @@
-# PyTorch Template for DL projects with HuggingFace Integration
+# Audio-Visual Speech Separation
 
-<p align="center">
-  <a href="#about">About</a> •
-  <a href="#tutorials">Tutorials</a> •
-  <a href="#examples">Examples</a> •
-  <a href="#installation">Installation</a> •
-  <a href="#how-to-use">How To Use</a> •
-  <a href="#useful-links">Useful Links</a> •
-  <a href="#credits">Credits</a> •
-  <a href="#license">License</a>
-</p>
+PyTorch implementations of Dolphin, RTFS-Net, and an audio-only RTFS-Net baseline
+for two-speaker speech separation. This project was developed for the HSE DLA course.
+Both audio-visual models use a frozen pretrained lipreading encoder.
+Our best results come from Dolphin fine-tuned with dynamic mixing.
 
-<p align="center">
-<a href="https://github.com/Blinorot/pytorch_project_template/generate">
-  <img src="https://img.shields.io/badge/use%20this-template-green?logo=github">
-</a>
-<a href="https://github.com/Blinorot/pytorch_project_template/blob/main/LICENSE">
-   <img src=https://img.shields.io/badge/license-MIT-blue.svg>
-</a>
-</p>
+[Installation](#installation) · [Models](#pretrained-models) · [Data](#datasets) ·
+[Inference](#inference) · [Metrics](#standalone-metric-calculation) ·
+[Training](#training) · [Benchmark](#benchmark) · [Results](#results)
 
-## About
-
-This repository contains a template for [PyTorch](https://pytorch.org/)-based Deep Learning projects with [HuggingFace](https://huggingface.co/) Integration.
-
-It is designed for researchers and engineers who appreciate the simplicity of the `Trainer` from [Hugging Face Transformers](https://huggingface.co/docs/transformers/index) for large-scale training, but need a more **general, customizable training framework** that goes beyond NLP use cases.
-
-By combining [PyTorch](https://pytorch.org/), [Hugging Face Accelerate](https://huggingface.co/docs/accelerate/index), and [Hydra](https://hydra.cc/docs/intro/), this template enables scalable training, clean configuration management, and reproducible experimentation without sacrificing flexibility.
-
-Core features:
-
-1. **Scalable Training** (via [Accelerate](https://huggingface.co/docs/accelerate/index)):
-   - Multi-GPU and multi-node training
-   - Distributed inference support
-   - Gradient accumulation
-   - Automatic mixed precision (AMP)
-
-2. [HuggingFace](https://huggingface.co/) Ecosystem Compatibility:
-   - Checkpoints are fully compatible with [Hugging Face Transformers](https://huggingface.co/docs/transformers/index).
-   - Automatic pushing of checkpoints / models to the [Hugging Face Hub](https://huggingface.co/docs/hub/index).
-   - Models inherit from [transformers](https://huggingface.co/docs/transformers/index) `PreTrainedModel` and configs from `PreTrainedConfig`.
-   - Models can be loaded with `AutoModel.from_pretrained()`.
-   - Model implementations remain compatible with the broader Transformers ecosystem.
-
-3. [Hydra](https://hydra.cc/docs/intro/)-based configuration for enhanced control:
-   - Structured and composable configs.
-   - Easy re-configuration via CLI.
-
-As in the [main branch](https://github.com/Blinorot/pytorch_project_template/tree/main), the template utilizes different python-dev techniques to improve code readability. Configuration methods enhance reproducibility and experiments control.
-
-> [!IMPORTANT]
-> This branch is a **general template**. So, some parts of the code, e.g. dataset and metrics, are filled with dummy examples, showing how the code works and the expected flow. We advise you to read the doc-strings for all functions. The final users can add code required for their own tasks.
-
-## Tutorials
-
-This template utilizes experiment tracking techniques, such as [WandB](https://docs.wandb.ai/) and [Comet ML](https://www.comet.com/docs/v2/), [Hydra](https://hydra.cc/docs/intro/) for the configuration, and [transformers](https://huggingface.co/docs/transformers/index) with [accelerate](https://huggingface.co/docs/accelerate/index) for the integration of [HuggingFace](https://huggingface.co/) infrastructure and large-scale training. It also automatically reformats code and conducts several checks via [pre-commit](https://pre-commit.com/). If you are not familiar with these tools, we advise you to look at the tutorials below:
-
-- [Python Dev Tips](https://github.com/ebezzam/python-dev-tips): information about [Git](https://git-scm.com/doc), [pre-commit](https://pre-commit.com/), [Hydra](https://hydra.cc/docs/intro/), and other stuff for better Python code development. The YouTube recording of the workshop is available [here](https://youtu.be/okxaTuBdDuY).
-
-- [Seminar on R&D Coding 2025](https://youtu.be/PE1zaW5it_A): Seminar from the [LauzHack Deep Learning Bootcamp](https://github.com/LauzHack/deep-learning-bootcamp/) with discussion on logging, project-based coding, configuration, and reproducibility. The materials can be found [here](https://github.com/LauzHack/deep-learning-bootcamp/tree/summer25/day05).
-
-- [Seminar on R&D Coding 2024](https://youtu.be/sEA-Js5ZHxU): Seminar from the [LauzHack Deep Learning Bootcamp](https://github.com/LauzHack/deep-learning-bootcamp/) with template discussion and reasoning. It also explains how to work with [WandB](https://docs.wandb.ai/). The seminar materials can be found [here](https://github.com/LauzHack/deep-learning-bootcamp/blob/main/day03/Seminar_WandB_and_Coding.ipynb).
-
-- [HSE DLA Course Introduction Week](https://github.com/markovka17/dla/tree/2024/week01): combines the two seminars above into one with some updates, including an extra example for [Comet ML](https://www.comet.com/docs/v2/).
-
-- [PyTorch Basics](https://github.com/markovka17/dla/tree/2024/week01/intro_to_pytorch): several notebooks with [PyTorch](https://pytorch.org/docs/stable/index.html) basics and corresponding seminar recordings from the [LauzHack Deep Learning Bootcamp](https://github.com/LauzHack/deep-learning-bootcamp/).
-
-- [Accelerate Quicktour](https://huggingface.co/docs/accelerate/quicktour): explanation of the core differences between classic training and `accelerate`-training pipelines. You can also check the tutorials on the same page.
-
-- [Transformers Quicktour](https://huggingface.co/docs/transformers/quicktour): explanation of the `transformer` basics and what `PreTrainedModel` allows to do.
-
-To start working with a template, just click on the `use this template` button.
-
-<a href="https://github.com/Blinorot/pytorch_project_template/generate">
-  <img src="https://img.shields.io/badge/use%20this-template-green?logo=github">
-</a>
-
-You can choose any of the branches as a starting point. [Set your choice as the default branch](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-branches-in-your-repository/changing-the-default-branch) in the repository settings. You can also [delete unnecessary branches](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/creating-and-deleting-branches-within-your-repository).
+[Kaggle benchmark notebook](notebooks/avss-kaggle-benchmark.ipynb)
 
 ## Installation
 
-Installation may depend on your task. The general steps are the following:
-
-0. (Optional) Create and activate new environment using [`conda`](https://conda.io/projects/conda/en/latest/user-guide/getting-started.html) or `venv` ([`+pyenv`](https://github.com/pyenv/pyenv)).
-
-   a. `conda` version:
-
-   ```bash
-   # create env
-   conda create -n project_env python=PYTHON_VERSION
-
-   # activate env
-   conda activate project_env
-   ```
-
-   b. `venv` (`+pyenv`) version:
-
-   ```bash
-   # create env
-   ~/.pyenv/versions/PYTHON_VERSION/bin/python3 -m venv project_env
-
-   # alternatively, using default python version
-   python3 -m venv project_env
-
-   # activate env
-   source project_env/bin/activate
-   ```
-
-1. Install all required packages
-
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-2. Install `pre-commit`:
-   ```bash
-   pre-commit install
-   ```
-
-## How To Use
-
-To train a model, run the following command:
+Install dependencies in your Python environment from the repository root:
 
 ```bash
-accelerate launch --config-file ACCELERATE_CONFIG \
-   train.py -cn=HYDRA_CONFIG_NAME HYDRA_CONFIG_ARGUMENTS
+pip install -r requirements.txt
 ```
 
-Where `ACCELERATE_CONFIG` is a config from `src/configs/accelerate`, `HYDRA_CONFIG_NAME` is a config from `src/configs`, and `HYDRA_CONFIG_ARGUMENTS` are optional arguments.
-
-Example for a single-GPU training:
+SRU needs a CUDA toolkit compatible with PyTorch and a C++20 compiler.
+If `nvcc` is missing:
 
 ```bash
-accelerate launch --config-file src/configs/accelerate/single.yaml \
-   train.py -cn=HYDRA_CONFIG_NAME HYDRA_CONFIG_ARGUMENTS
+conda install -c nvidia cuda-toolkit
 ```
 
-Example for a multi-GPU training:
+The [SRU version pinned in requirements.txt](https://github.com/k1ngofdarks/sru/commit/5f70654ab99989ef0a5d1bb62d231d5bcf62e47b)
+contains the PyTorch 2.11 build fixes.
+
+## Pretrained models
+
+- [Dolphin + mixing](https://huggingface.co/dla-project/dolphin-mixing) — our final model.
+- [Dolphin](https://huggingface.co/dla-project/dolphin)
+- [RTFS-Net](https://huggingface.co/dla-project/rtfs-net)
+- [RTFS-Net audio-only](https://huggingface.co/dla-project/rtfs-net-audio-only)
+
+Inference downloads the weights from these public repositories automatically.
+No login is needed. The audio-visual models include the video encoder weights.
+
+## Datasets
+
+We trained on a private course dataset with 20,000 training and 5,000 validation
+mixtures. Each example contains a two-speaker mixture, the clean source recordings,
+and synchronized mouth videos. Clips are 2 s long, with mono audio at 16 kHz
+and 50 grayscale mouth frames per speaker.
+
+The selected models were also evaluated on 3,000 LRS2-2Mix test mixtures
+without fine-tuning on that dataset.
+
+A [small subset](https://huggingface.co/datasets/dla-project/dla_small_dataset)
+with 100 mixtures per split is available for testing and is downloaded by the benchmark notebook.
+
+## Inference
+
+### Custom directory
+
+```text
+custom_dataset/
+├── audio/
+│   ├── mix/speaker1_speaker2.wav
+│   ├── s1/speaker1_speaker2.wav   # Optional references.
+│   └── s2/speaker1_speaker2.wav   # Optional references.
+└── mouths/
+    ├── speaker1.npz
+    └── speaker2.npz
+```
+
+Use mono 16 kHz audio in `.wav`, `.flac`, or `.mp3` format; the loader does not
+resample it. Each mouth archive must contain a `data` array with shape
+`[frames, height, width]`, normally uint8 grayscale frames of size 96 × 96.
+The filename `speaker1_speaker2` sets source order and matches the two mouth files.
+Reference sources in `s1/` and `s2/` are optional.
+
+Run the final Dolphin model on a single GPU in FP16:
 
 ```bash
-accelerate launch --config-file src/configs/accelerate/multigpu.yaml \
-   train.py -cn=HYDRA_CONFIG_NAME HYDRA_CONFIG_ARGUMENTS
+accelerate launch --config_file src/configs/accelerate/single.yaml --mixed_precision fp16 \
+  inference.py --config-name inference_dolphin \
+  inferencer.from_pretrained=dla-project/dolphin-mixing \
+  datasets.val.data_dir=custom_dataset \
+  dataloader.inference.batch_size=4 \
+  inferencer.save_path=dolphin_custom
 ```
 
-You can also change the number of GPUs or the precision used by `--num-processes NUM_GPUS` and `--mixed-precision PRECISION_TYPE` after choosing `accelerate` config and before `train.py`. See [accelerate documentation](https://huggingface.co/docs/accelerate/index).
+Predictions are saved as `data/saved/dolphin_custom/val/s1/<mixture_id>.wav`
+and `data/saved/dolphin_custom/val/s2/<mixture_id>.wav`.
+When both reference sources are available, all six metrics are printed after inference:
+SI-SNR, SI-SNRi, SDR, SDRi, PESQ, and STOI.
 
-For a multi-node setup, we provide an example for a [SLURM](https://github.com/schedmd/slurm)-based server:
+For RTFS-Net, use `--config-name inference_rtfsnet` and
+`inferencer.from_pretrained=dla-project/rtfs-net`. For the audio-only model, use
+`dla-project/rtfs-net-audio-only` and add `datasets.val.audio_only=true pit=true`.
+Mouth files are unnecessary for audio-only inference.
+
+### Course validation and LRS2-2Mix test
+
+To evaluate the course validation set, replace the custom-directory override.
+Set `datasets.val.data_dir` and `datasets.val.index_dir` if needed.
+
+For the prepared LRS2-2Mix test set:
 
 ```bash
-#!/bin/bash
-#SBATCH --job-name=multinode_train
-#SBATCH --nodes=2
-#SBATCH --ntasks-per-node=1
-#SBATCH --gres=gpu:4
-#SBATCH --partition=<PARTITION_NAME>
-#SBATCH --time=1:00:00
-#SBATCH --output=logs/%x_%j.out
-#SBATCH --error=logs/%x_%j.err
-
-set -euo pipefail
-
-mkdir -p logs
-
-export PYTHONUNBUFFERED=1
-export OMP_NUM_THREADS=8
-
-MASTER_ADDR=$(scontrol show hostnames "$SLURM_JOB_NODELIST" | head -n 1)
-MASTER_PORT=29510
-
-echo "MASTER_ADDR=$MASTER_ADDR"
-echo "MASTER_PORT=$MASTER_PORT"
-echo "SLURM_JOB_NODELIST=$SLURM_JOB_NODELIST"
-
-srun \
-  --ntasks=${SLURM_JOB_NUM_NODES} \
-  --ntasks-per-node=1 \
-  --container-writable \
-  --environment=<CONTAINER_ENV_NAME> \
-  bash -lc '
-set -euo pipefail
-
-echo "HOSTNAME=$(hostname)"
-echo "SLURM_NODEID=${SLURM_NODEID}"
-
-# Uncomment if the container does not have all the packages
-# python -m pip install -r requirements.txt
-
-# Adjust num-processes = GPUs per node × number of nodes
-
-accelerate launch \
-  --config-file src/configs/accelerate/multigpu.yaml \
-  --num-machines ${SLURM_JOB_NUM_NODES} \
-  --num-processes 8 \
-  --machine-rank ${SLURM_NODEID} \
-  --main-process-ip '"$MASTER_ADDR"' \
-  --main-process-port '"$MASTER_PORT"' \
-  train.py \
-    writer.run_name="multinode-training"
-'
+accelerate launch --config_file src/configs/accelerate/single.yaml --mixed_precision fp16 \
+  inference.py --config-name inference_dolphin \
+  inferencer.from_pretrained=dla-project/dolphin-mixing \
+  datasets=lrs2_2mix '~datasets.val' pit=false \
+  datasets.test.validate_index=false dataloader.inference.batch_size=4 \
+  inferencer.save_path=dolphin_lrs2_2mix
 ```
 
-> [!IMPORTANT]
-> We assume that all nodes have a shared filesystem. Therefore, the model checkpoints are saved only by the main process on the head node. If your filesystem is not shared, you need to replace `accelerator.is_main_process` if-else statements with `accelerator.is_local_main_process` in saving-related parts of the code.
+Override `datasets.test.data_dir` and `datasets.test.index_dir` to change the paths.
+For audio-only evaluation, use `dla-project/rtfs-net-audio-only` and add
+`datasets.test.audio_only=true pit=true`.
 
-To run inference (evaluate the model or save predictions):
+## Metric calculation
+
+Calculate all six metrics from saved WAV files:
 
 ```bash
-accelerate launch --config-file ACCELERATE_CONFIG inference.py \
-   inferencer.from_pretrained=PATH_TO_MODEL_WEIGHTS \
-   HYDRA_CONFIG_ARGUMENTS
+python evaluate.py \
+  reference_dir=custom_dataset/audio \
+  prediction_dir=data/saved/dolphin_custom/val
 ```
 
-Where `PATH_TO_MODEL_WEIGHTS` is the path to the saved pretrained model, e.g., `saved/testing/checkpoint-best/model_weights`.
+The reference directory must contain `mix/`, `s1/`, and `s2/`;
+the prediction directory must contain `s1/` and `s2/` with matching mixture IDs.
+Scores are printed and written to `<prediction_dir>/metrics.json`.
+Add `pit=true` for audio-only predictions: matching is chosen by SI-SNR
+and used for every metric. AV predictions retain mouth-video order.
 
-## Useful Links:
+## Training
 
-You may find the following links useful:
+Training metrics are logged to Comet ML.
 
-- [Report branch](https://github.com/Blinorot/pytorch_project_template/tree/report): Guidelines for writing a scientific report/paper (with an emphasis on DL projects).
+Train Dolphin on a single GPU:
 
-- [CLAIRE Template](https://github.com/CLAIRE-Labo/python-ml-research-template): additional template by [EPFL CLAIRE Laboratory](https://www.epfl.ch/labs/claire/) that can be combined with ours to enhance experiments reproducibility via [Docker](https://www.docker.com/).
+```bash
+accelerate launch --config_file src/configs/accelerate/single.yaml --mixed_precision fp16 \
+  train.py --config-name dolphin writer.run_name=dolphin_train \
+  optimizer.lr=3e-4 dataloader.train.batch_size=1 dataloader.inference.batch_size=4 \
+  trainer.gradient_accumulation_steps=4 trainer.n_epochs=80 \
+  trainer.hf_push_to_hub=false ++compilation.disable=true
+```
 
-- [Mamba](https://github.com/mamba-org/mamba) and [Poetry](https://python-poetry.org/): alternatives to [Conda](https://conda.io/projects/conda/en/latest/user-guide/getting-started.html) and [pip](https://pip.pypa.io/en/stable/installation/) package managers given above.
+## Benchmark
 
-- [Awesome README](https://github.com/matiassingers/awesome-readme): a list of awesome README files for inspiration. Check the basics [here](https://github.com/PurpleBooth/a-good-readme-template).
+Measure inference on a 2 s mixture and both mouth videos, including the video encoder:
 
-## Credits
+```bash
+python benchmark.py from_pretrained=dla-project/dolphin-mixing \
+  precision=fp16 compile=true output=dolphin_benchmark.json
+```
 
-This repository is based on a heavily modified fork of [pytorch-template](https://github.com/victoresque/pytorch-template) and [asr_project_template](https://github.com/WrathOfGrapes/asr_project_template) repositories.
+The script requires a GPU and uses the first course-validation example by default.
+Change `dataset.data_dir` and `dataset.index_dir` for another dataset location.
+It reports parameters, weight-file size, latency, peak allocated GPU memory,
+RTF, and MACs, including a separate MAC count without the video encoder.
+MAC counting excludes FFT/STFT, SRU recurrence, and elementwise operations.
 
-## License
+## Results
 
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](/LICENSE)
+Checkpoints are selected by validation SI-SNRi. Higher is better for all metrics;
+SI-SNRi and SDRi are in dB.
+
+| Model | Split | SI-SNRi | SDRi | PESQ | STOI |
+| --- | --- | ---: | ---: | ---: | ---: |
+| RTFS-Net audio-only | Course val | 9.465 | 9.978 | 1.892 | 0.8657 |
+| RTFS-Net AV | Course val | 12.288 | 12.729 | 2.300 | 0.9130 |
+| Dolphin + mixing | Course val | **14.255** | **14.755** | **2.578** | **0.9350** |
+| RTFS-Net audio-only | LRS2-2Mix test | 9.698 | 10.221 | 1.935 | 0.8737 |
+| RTFS-Net AV | LRS2-2Mix test | 12.756 | 13.144 | 2.395 | 0.9242 |
+| Dolphin + mixing | LRS2-2Mix test | **14.762** | **15.141** | **2.691** | **0.9443** |
+
+## Project structure
+
+```text
+.
+├── train.py                 # Training, resume, and fine-tuning.
+├── inference.py             # Separation, metrics, and WAV export.
+├── evaluate.py              # Metrics for saved predictions.
+├── benchmark.py             # Inference speed and resource measurements.
+├── requirements.txt         # Dependencies.
+├── src/
+│   ├── configs/             # Hydra configurations.
+│   ├── datasets/            # Datasets, dynamic mixing, and collate_fn.
+│   ├── model/
+│   │   ├── Dolphin/         # Dolphin.
+│   │   ├── RTFSNet/         # Audio-visual and audio-only RTFS-Net.
+│   │   └── video_encoder/   # Pretrained lipreading encoder.
+│   ├── loss/                # Training losses.
+│   ├── metrics/             # SI-SNR(i), SDR(i), PESQ, and STOI.
+│   ├── trainer/             # Training and inference loops.
+│   ├── transforms/          # Audio and video preprocessing.
+│   ├── logger/              # Experiment logging.
+│   └── utils/               # Checkpoints and initialization.
+├── notebooks/               # Kaggle notebooks.
+└── report/                  # Paper sources.
+```
+
+## Credits and license
+
+Based on the [PyTorch Project Template](https://github.com/Blinorot/pytorch_project_template).
+Architectures follow [RTFS-Net](https://arxiv.org/abs/2309.17189) and
+[Dolphin](https://arxiv.org/abs/2509.23610). Video features use the backbone of a
+[pretrained lipreading model](https://github.com/mpc001/Lipreading_using_Temporal_Convolutional_Networks).
+See [LICENSE](LICENSE).
