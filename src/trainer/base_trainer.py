@@ -407,6 +407,7 @@ class BaseTrainer:
         """
         metrics_type = "train" if self.is_train else "inference"
         metric_funcs = self.metrics[metrics_type]
+        batch_size = len(gathered_batch["audio_lengths"])
 
         # update metrics for each loss (in case of multiple losses)
         if gather_loss:
@@ -418,12 +419,12 @@ class BaseTrainer:
                     .mean()
                     .item()
                 )
-                metrics.update(loss_name, gathered_loss[loss_name])
+                metrics.update(loss_name, gathered_loss[loss_name], n=batch_size)
         else:
             gathered_loss = None
 
         for met in metric_funcs:
-            metrics.update(met.name, met(**gathered_batch))
+            metrics.update(met.name, met(**gathered_batch), n=batch_size)
 
         return gathered_loss
 
