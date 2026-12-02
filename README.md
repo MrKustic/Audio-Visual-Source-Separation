@@ -1,5 +1,7 @@
 # Audio-Visual Speech Separation
 
+**Note:** This repository is a fork of a team project that I contribute to as a developer.
+
 PyTorch implementations of Dolphin, RTFS-Net, and an audio-only RTFS-Net baseline
 for two-speaker speech separation. This project was developed for the HSE DLA course.
 Both audio-visual models use a frozen pretrained lipreading encoder.
